@@ -11,10 +11,14 @@ Each morning, check the weather forecast, buy lemons, sugar, ice and cups, and s
 - Weather forecasts with a two-day outlook (the forecast can be off)
 - Supplies that spoil: lemons go bad after a few days and ice melts overnight
 - Recipe and price controls, with cost and profit per cup
+- Four flavors (classic, pink, mint and ginger), each with fans at different locations
 - Illustrated customers who react to taste, ice, price and long lines
 - Popularity and satisfaction at each location
 - Six locations, from a quiet cul-de-sac to a busy train terminal
-- Ten stand upgrades, including hiring a helper for busy days
+- Special events that bring huge crowds, and rival stands that compete on price
+- Eleven stand upgrades, including hiring helpers for busy days
+- Marketing: flyers, radio spots and billboards
+- 16 goals to chase, from your first day to a $10,000 lemon empire
 - End-of-day reports and a profit history
 
 Progress saves automatically in your browser.

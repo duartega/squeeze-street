@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Squeeze Street</title>
-<meta name="claude:search" content="Squeeze Street is a lemonade stand business game played in the browser. Each morning you read the weather forecast, buy lemons, sugar, ice and cups, tune your recipe and price, then open up and watch illustrated customers line up, buy and say what they think. Unlock new spots from a quiet cul-de-sac to a beach, ballpark and train terminal, and buy upgrades for your stand. A sunny, hand-drawn tycoon-style management sim.">
+<meta name="claude:search" content="Squeeze Street is a lemonade stand business game played in the browser. Each morning you read the forecast, buy lemons, sugar, ice, cups and flavor add-ins, set your recipe, flavor and price, then watch illustrated customers line up and say what they think. Unlock locations from a cul-de-sac to a train terminal, buy upgrades, hire helpers, run ads, chase special events, compete with rival stands and complete goals. A sunny, hand-drawn tycoon-style management sim.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -127,7 +127,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:34px;margin:0;cur
 .spd{display:flex;gap:6px}
 .prog{height:10px;border-radius:9px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;background:var(--accent);width:0}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.left{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center}
+.left{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:6px;text-align:center}
 .left div{background:var(--panel2);border-radius:12px;padding:6px}
 .left b{display:block;font:600 18px var(--f)}.left span{font-size:13px;font-weight:800;color:var(--muted)}
 .left .low{box-shadow:inset 0 0 0 2px var(--bad)}
@@ -163,6 +163,19 @@ input[type=range]{width:100%;accent-color:var(--accent);height:34px;margin:0;cur
 .help li{margin-bottom:6px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);background:var(--ink);color:var(--panel);padding:10px 18px;border-radius:999px;font-weight:800;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;max-width:calc(100% - 32px);text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+
+.chip.ev{background:#cf2350;color:#fff}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.segb{min-height:44px;padding:0 14px;border-radius:12px;border:2px solid var(--line);background:transparent;font-weight:800;cursor:pointer}
+.segb[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.segb.lock{border-style:dashed;color:var(--muted)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag.alt{background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.goals{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.goals li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;padding:8px 10px;border-radius:12px;background:var(--panel2)}
+.goals .chk{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800}
+.goals li.done .chk{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.goals b{display:block;font:600 16px var(--f)}.goals span{font-size:14px;color:var(--muted)}.goals em{font-style:normal;font-weight:800;color:var(--ink)}
 @media(max-width:600px){.stats{flex-basis:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.stat{padding:4px 8px}.stat b{font-size:16px}.meter{width:100%}.lb dl{grid-template-columns:repeat(2,minmax(0,1fr))}.btn{padding:0 10px}.tools{width:100%}.tools .btn{flex:1;font-size:15px;white-space:nowrap}.chip{font-size:13px;padding:2px 9px}.chip svg{width:18px;height:18px}.hud{top:6px;left:6px;right:6px;gap:4px}.stage{border-width:4px;border-radius:18px}}
 @media(prefers-reduced-motion:reduce){.toast,.meter i,.mini i{transition:none}}
 </style>
@@ -189,7 +202,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:34px;margin:0;cur
 <main class="game">
   <section class="stage" aria-label="Your lemonade stand">
     <canvas id="scene" role="img" aria-label="Animated street scene with your lemonade stand and passing customers"></canvas>
-    <div class="hud"><span class="chip" id="hudLoc">Maple Court</span><span class="chip" id="hudWx">Sunny</span><span class="chip clock" id="hudClock" hidden>9:00 am</span></div>
+    <div class="hud"><span class="chip" id="hudLoc">Maple Court</span><span class="chip" id="hudWx">Sunny</span><span class="chip ev" id="hudEv" hidden></span><span class="chip clock" id="hudClock" hidden>9:00 am</span></div>
   </section>
   <aside class="panel" id="panel"><p class="k">Setting up your stand…</p></aside>
 </main>
@@ -229,11 +242,11 @@ const WX={
 const WXORDER=['heat','sunny','partly','cloudy','rain','storm'];
 const LOCS=[
   {id:'maple',name:'Maple Court',blurb:'A sleepy cul-de-sac. It is your own front yard, so there is no rent.',unlock:0,rent:0,traffic:100,wtp:.95,wkend:1.15,sens:1},
-  {id:'park',name:'Willow Park',blurb:'Joggers, picnics and dog walkers. Busiest on weekends.',unlock:80,rent:10,traffic:130,wtp:1.2,wkend:1.45,sens:1.15},
-  {id:'market',name:'Old Mill Market',blurb:'Shoppers browse the brick storefronts all week long.',unlock:250,rent:25,traffic:175,wtp:1.45,wkend:1.25,sens:.9},
-  {id:'beach',name:'Sandpiper Beach',blurb:'Huge crowds with deep pockets when it is hot. Empty when it rains.',unlock:500,rent:45,traffic:230,wtp:1.8,wkend:1.5,sens:1.7},
-  {id:'ballpark',name:'Ballpark Gates',blurb:'Quiet most days, packed when there is a game.',unlock:900,rent:75,traffic:190,wtp:2.2,wkend:1.1,sens:1,games:true},
-  {id:'terminal',name:'Grand Terminal',blurb:'Commuters pour through every weekday, rain or shine.',unlock:1600,rent:120,traffic:340,wtp:2.3,wkend:.65,sens:.35}
+  {id:'park',name:'Willow Park',blurb:'Joggers, picnics and dog walkers. Busiest on weekends.',unlock:100,rent:10,traffic:130,wtp:1.2,wkend:1.45,sens:1.15},
+  {id:'market',name:'Old Mill Market',blurb:'Shoppers browse the brick storefronts all week long.',unlock:350,rent:25,traffic:175,wtp:1.45,wkend:1.25,sens:.9},
+  {id:'beach',name:'Sandpiper Beach',blurb:'Huge crowds with deep pockets when it is hot. Empty when it rains.',unlock:800,rent:45,traffic:230,wtp:1.8,wkend:1.5,sens:1.7},
+  {id:'ballpark',name:'Ballpark Gates',blurb:'Quiet most days, packed when there is a game.',unlock:1600,rent:75,traffic:190,wtp:2.2,wkend:1.1,sens:1,games:true},
+  {id:'terminal',name:'Grand Terminal',blurb:'Commuters pour through every weekday, rain or shine.',unlock:3000,rent:120,traffic:340,wtp:2.3,wkend:.65,sens:.35}
 ];
 const UPG=[
   {id:'press',name:'Citrus press',price:55,desc:'Mix a fresh batch in 3 minutes instead of 8.'},
@@ -245,14 +258,34 @@ const UPG=[
   {id:'sign',name:'Light-up sign',price:150,desc:'Bright bulbs catch the eye: 12% more people stop.'},
   {id:'dispenser',name:'Big dispenser',price:160,desc:'Each batch makes 18 cups instead of 10.'},
   {id:'freezer',name:'Chest freezer',price:260,desc:'Keeps all of your leftover ice overnight.'},
-  {id:'helper',name:'Hire a helper',price:400,desc:'A second pair of hands: serve two customers at once and mix batches twice as fast.'}
+  {id:'helper',name:'Hire a helper',price:400,desc:'A second pair of hands: serve two customers at once and mix batches twice as fast.'},
+  {id:'helper2',name:'Second helper',price:1200,needs:'helper',desc:'A third pair of hands: serve three customers at once.'}
 ];
 const ITEMS={
   lemons:{name:'Lemons',packs:[[12,4.8],[48,17.3],[144,47.5]]},
   sugar:{name:'Sugar',packs:[[12,2.9],[48,10.4],[144,28.8]],unit:'cups'},
   ice:{name:'Ice',packs:[[100,1.6],[300,4.4],[900,11.7]],unit:'cubes'},
-  cups:{name:'Cups',packs:[[50,1.5],[200,5.4],[600,14.4]]}
+  cups:{name:'Cups',packs:[[50,1.5],[200,5.4],[600,14.4]]},
+  berries:{name:'Strawberries',packs:[[24,6],[96,21],[288,57]],flavor:'pink'},
+  mint:{name:'Mint',packs:[[30,4.5],[120,15.6],[360,42]],unit:'sprigs',flavor:'mint'},
+  ginger:{name:'Ginger',packs:[[20,7],[80,24.5],[240,66]],unit:'pieces',flavor:'ginger'}
 };
+const PERISH=['lemons','berries','mint','ginger'];
+const FLAV={
+  classic:{name:'Classic',full:'Classic lemonade',learn:0},
+  pink:{name:'Pink',full:'Pink lemonade',add:'berries',per:4,learn:45,tint:'#ff8fab',blurb:'Strawberries turn it pink. Kids and beachgoers love it.',cheer:['Pink lemonade!','Love the strawberry!']},
+  mint:{name:'Mint',full:'Mint lemonade',add:'mint',per:6,learn:120,tint:'#c4ecb0',blurb:'Fresh mint. Market shoppers love it, and so does everyone on a scorcher.',cheer:['Love the mint!','So minty!']},
+  ginger:{name:'Ginger',full:'Ginger lemonade',add:'ginger',per:2,learn:220,tint:'#f0bf63',blurb:'A spicy kick that commuters and ballpark fans go for.',cheer:['Ooh, ginger!','What a kick!']}
+};
+const FANS={maple:{classic:.7,pink:.2,mint:.05,ginger:.05},park:{classic:.5,pink:.3,mint:.15,ginger:.05},market:{classic:.4,pink:.15,mint:.3,ginger:.15},beach:{classic:.35,pink:.35,mint:.25,ginger:.05},ballpark:{classic:.4,pink:.15,mint:.1,ginger:.35},terminal:{classic:.3,pink:.1,mint:.2,ginger:.4}};
+const EVENTS={maple:{name:'Block party',mult:2.4,wtp:1},park:{name:'Summer fair',mult:2.2,wtp:1.05},market:{name:'Farmers market day',mult:1.9,wtp:1.05},beach:{name:'Surf contest',mult:2,wtp:1.1},ballpark:{name:'Playoff game',mult:2.2,wtp:1.15},terminal:{name:'Parade downtown',mult:1.9,wtp:1.05}};
+const RIVALS=[{name:'Sunny Sips',col:'#2f8fd6'},{name:'Citrus Corner',col:'#7b5cd6'},{name:'Fizz Brothers',col:'#2a9d8f'}];
+const RIVAL_P={maple:.06,park:.22,market:.3,beach:.32,ballpark:.32,terminal:.38};
+const ADS=[
+  {id:'flyers',name:'Flyers',price:15,days:1,here:true,traffic:1.2,interest:1,desc:'Hand out flyers here today: about 20% more people come by.'},
+  {id:'radio',name:'Radio spot',price:90,days:1,here:false,traffic:1.4,interest:1.05,desc:'A spot on the morning show: about 40% more people come by today, wherever you set up.'},
+  {id:'billboard',name:'Billboard',price:350,days:7,here:true,traffic:1.1,interest:1.12,pop:2,desc:'A week of billboard ads here: more people stop, and popularity grows every day.'}
+];
 const ADVICE={sour:'Lots of people found it too sour. Try fewer lemons per batch.',weak:'People wanted more lemon flavor. Add a lemon or two per batch.',sweet:'Too sweet for most people. Cut back on sugar.',tart:'People wanted it sweeter. Add a little sugar.',ice:'People wanted it colder. Hot days call for more ice.',watery:'Too much ice for the weather. Use fewer cubes.',price:'Buyers grumbled about the price, and that costs you popularity.'};
 const REAL_PER_MIN=.14, QX=522, QY=506;
 
@@ -260,7 +293,7 @@ const REAL_PER_MIN=.14, QX=522, QY=506;
 let S=null, run=null, preOpen=null, speed=1, amb=[], fx=[], spawnT=1, liveT=0;
 function newGame(){
   return {v:1,savedAt:0,day:0,cash:40,phase:'morning',tab:'supplies',loc:'maple',unlocked:['maple'],pop:{maple:15},upg:[],
-    stock:{lemons:[],sugar:0,ice:0,cups:0},recipe:{L:6,S:5,I:3,price:1},
+    stock:{lemons:[],sugar:0,ice:0,cups:0,berries:[],mint:[],ginger:[]},recipe:{L:6,S:5,I:3,price:1,flavor:'classic'},flavors:['classic'],ads:[],ach:{},
     market:{lemons:1,sugar:1,ice:1,cups:1},prevMarket:{lemons:1,sugar:1,ice:1,cups:1},
     wx:[],anom:0,today:{bought:0,upg:0,buys:[]},report:null,history:[],lastSat:null,sound:true,seenIntro:false};
 }
@@ -270,7 +303,12 @@ function fixup(g){
   const s=Object.assign(n,g);
   s.stock=Object.assign(newGame().stock,g.stock);
   s.today=Object.assign(newGame().today,g.today);
-  if(!Array.isArray(s.stock.lemons))s.stock.lemons=[];
+  for(const k of PERISH)if(!Array.isArray(s.stock[k]))s.stock[k]=[];
+  if(!Array.isArray(s.flavors))s.flavors=['classic'];
+  if(!FLAV[s.recipe.flavor]||!s.flavors.includes(s.recipe.flavor))s.recipe.flavor='classic';
+  if(!Array.isArray(s.ads))s.ads=[];
+  if(!s.ach||typeof s.ach!=='object')s.ach={};
+  if(s.tab==='records')s.tab='goals';
   if(!LOCS.some(l=>l.id===s.loc))s.loc='maple';
   return s;
 }
@@ -279,20 +317,33 @@ const loc=()=>LOCS.find(l=>l.id===S.loc);
 const cpp=()=>has('dispenser')?18:10;
 const mixTime=()=>(has('press')?3:8)*(has('helper')?.5:1);
 const serveTime=()=>has('register')?1.1:2.2;
-const lemonLife=()=>has('fridge')?9:4;
-const lemonCount=()=>S.stock.lemons.reduce((a,b)=>a+b.n,0);
-const packPrice=(k,i)=>r2(ITEMS[k].packs[i][1]*S.market[k]);
-const unit=k=>ITEMS[k].packs[1][1]/ITEMS[k].packs[1][0]*S.market[k];
+const servers=()=>1+(has('helper')?1:0)+(has('helper2')?1:0);
+const life=k=>k==='lemons'?(has('fridge')?9:4):k==='ginger'?12:(has('fridge')?6:3);
+const lemonLife=()=>life('lemons');
+const cnt=k=>PERISH.includes(k)?S.stock[k].reduce((a,b)=>a+b.n,0):S.stock[k];
+const lemonCount=()=>cnt('lemons');
+const flav=()=>FLAV[S.recipe.flavor]||FLAV.classic;
+const dayRec=()=>S.wx[S.day];
+const eventHere=()=>dayRec().event===S.loc?EVENTS[S.loc]:null;
+const rivalHere=()=>{const rv=(dayRec().rivals||{})[S.loc];return rv?{...RIVALS[rv.n],...rv}:null};
+const activeAds=()=>S.ads.filter(a=>S.day>=a.from&&S.day<=a.to&&(!a.loc||a.loc===S.loc));
+const adMult=k=>activeAds().reduce((m,a)=>m*((ADS.find(x=>x.id===a.id)||{})[k]||1),1);
+function take(k,n){S.stock[k].sort((a,b)=>b.age-a.age);for(const b of S.stock[k]){const q=Math.min(b.n,n);b.n-=q;n-=q;if(!n)break}S.stock[k]=S.stock[k].filter(b=>b.n>0)}
+function addStock(k,n){if(PERISH.includes(k)){const b=S.stock[k].find(x=>x.age===0);b?b.n+=n:S.stock[k].push({n,age:0})}else S.stock[k]+=n}
+const packPrice=(k,i)=>r2(ITEMS[k].packs[i][1]*(S.market[k]??1));
+const unit=k=>ITEMS[k].packs[1][1]/ITEMS[k].packs[1][0]*(S.market[k]??1);
 const addCash=v=>{S.cash=r2(S.cash+v)};
-function costPerCup(){const r=S.recipe;return (r.L*unit('lemons')+r.S*unit('sugar'))/cpp()+r.I*unit('ice')+unit('cups')}
+function costPerCup(){const r=S.recipe,f=flav();return (r.L*unit('lemons')+r.S*unit('sugar')+(f.add?f.per*unit(f.add):0))/cpp()+r.I*unit('ice')+unit('cups')}
 function possibleCups(){
   const r=S.recipe;
-  let n=Math.min(Math.floor(lemonCount()/r.L),Math.floor(S.stock.sugar/r.S))*cpp();
+  const f=flav();let b=Math.min(Math.floor(lemonCount()/r.L),Math.floor(S.stock.sugar/r.S));
+  if(f.add)b=Math.min(b,Math.floor(cnt(f.add)/f.per));
+  let n=b*cpp();
   if(r.I>0)n=Math.min(n,Math.floor(S.stock.ice/r.I));
   return Math.max(0,Math.min(n,S.stock.cups));
 }
 function genDay(s,d){
-  if(d===0)return {cond:'sunny',temp:84,game:false};
+  if(d===0)return {cond:'sunny',temp:84,game:false,rivals:{}};
   const base=76+10*Math.sin(Math.min(d,80)/80*Math.PI);
   s.anom=s.anom*.55+gauss()*5;
   let t=Math.round(base+s.anom),c;
@@ -300,7 +351,11 @@ function genDay(s,d){
   else{const r=Math.random();c=r<.38?'sunny':r<.65?'partly':r<.8?'cloudy':r<.94?'rain':'storm'}
   if(c==='rain'||c==='storm')t-=Math.round(rnd(4,9));
   if(c==='heat')t=Math.max(t,95);
-  return {cond:c,temp:clamp(t,58,104),game:Math.random()<(d%7>=5?.75:.35)};
+  const day={cond:c,temp:clamp(t,58,104),game:Math.random()<(d%7>=5?.75:.35),rivals:{}};
+  if(d>=2&&Math.random()<(d%7>=5?.5:.22))day.event=pick(LOCS).id;
+  if(day.event==='ballpark')day.game=true;
+  if(d>=3)for(const L of LOCS)if(Math.random()<RIVAL_P[L.id])day.rivals[L.id]={n:Math.floor(Math.random()*RIVALS.length),price:r2(Math.round(L.wtp*rnd(.85,1.12)/.05)*.05),q:r2(rnd(.55,.85))};
+  return day;
 }
 function ensureWx(s){while(s.wx.length<s.day+3)s.wx.push(genDay(s,s.wx.length))}
 function rollActual(f){
@@ -378,11 +433,13 @@ function makeRun(){
   const L=loc(),a=S.wx[S.day].actual,wd=S.day%7,w=WX[a.cond];
   let traffic=L.traffic*Math.pow(w.traffic,L.sens)*(wd>=5?L.wkend:1)*rnd(.9,1.1);
   if(L.games)traffic*=a.game?1.9:.6;
+  const ev=eventHere();if(ev)traffic*=ev.mult;
+  traffic*=adMult('traffic');
   const n=Math.round(traffic),sp=[];
   for(let i=0;i<n;i++){let m;do{m=rnd(0,525)}while(Math.random()*3.6>weight(L.id,m,a.game));sp.push({t:m,dir:Math.random()<.5?1:-1})}
   sp.sort((x,y)=>x.t-y.t);
   return {t:0,spawns:sp,si:0,peeps:[],queue:[],serving:[],mixT:0,pitcher:0,soldOut:false,soldWhy:'',soldAt:'',closed:false,feed:[],
-    stats:{passed:0,stopped:0,sold:0,revenue:0,lostPrice:0,lostLine:0,lostWait:0,lostSold:0,ratings:[],said:{},issues:{}}};
+    stats:{passed:0,stopped:0,sold:0,revenue:0,lostPrice:0,lostLine:0,lostWait:0,lostSold:0,lostRival:0,fans:0,ratings:[],said:{},kinds:{},issues:{}}};
 }
 const SKIN=['#f8d9bd','#efc39b','#d9a274','#b57a4f','#8a5636','#5e3a22'];
 const HAIR=['#2a1b12','#4b2f1d','#7b4a26','#b8813a','#e2c27c','#151515','#a8432a'];
@@ -400,6 +457,10 @@ function makePeep(dir,ambient){
     phase:Math.random()*6,moving:true,decided:!!ambient,bubble:null,cup:false,waited:0,mood:0};
 }
 function say(p,text,kind){p.bubble={text,kind,ttl:15};if(run&&S.phase==='open'){run.feed.unshift({text,kind});run.feed.length=Math.min(run.feed.length,7)}}
+function pickFav(id,kid,temp){
+  const w={...FANS[id]};if(kid)w.pink*=2;if(temp>90)w.mint*=1.6;
+  let t=Object.values(w).reduce((a,b)=>a+b,0)*Math.random();for(const k in w){t-=w[k];if(t<=0)return k}return 'classic';
+}
 function decide(p){
   p.decided=true;
   const st=run.stats,a=curWx(),L=loc(),r=S.recipe;st.passed++;
@@ -408,14 +469,22 @@ function decide(p){
   if((a.cond==='rain'||a.cond==='storm')&&has('awning'))interest*=1.18;
   if(has('sign'))interest*=1.12;
   if(has('boombox'))interest*=1.06;
-  const wtp=L.wtp*(.75+.5*clamp((a.temp-60)/40,0,1))*Math.exp(gauss()*.15)*(p.kid?.75:1);
+  p.fav=p.fav||pickFav(L.id,p.kid,a.temp);
+  const match=p.fav===r.flavor,fanBonus=match&&p.fav!=='classic',ev=eventHere();
+  interest*=adMult('interest')*(match?(fanBonus?1.35:1):.92);
+  const wtp=L.wtp*(.75+.5*clamp((a.temp-60)/40,0,1))*Math.exp(gauss()*.15)*(p.kid?.75:1)*(ev?ev.wtp:1)*(fanBonus?1.3:1);
   p.wtp=wtp;
   const pf=r.price<=wtp?1+.3*(1-r.price/wtp):Math.exp(-3.2*(r.price/wtp-1));
   const roll=Math.random();
   if(roll>=Math.min(.95,interest))return;
+  const rv=rivalHere();
+  if(rv){
+    const you=(.5+.5*pop/100)*Math.pow(wtp/r.price,1.5)*(fanBonus?1.3:1),them=rv.q*.7*Math.pow(wtp/rv.price,1.5);
+    if(Math.random()<them/(you+them)){st.lostRival++;if(Math.random()<.35)say(p,rv.price<r.price&&Math.random()<.5?`${rv.name} is cheaper`:`Trying ${rv.name}`,'meh');return}
+  }
   if(roll>=Math.min(.92,interest*pf)){st.lostPrice++;if(Math.random()<.5){say(p,pick(['Too pricey','How much?!','Not at that price']),'bad');p.mood=-1}return}
   if(run.soldOut){st.lostSold++;if(Math.random()<.5){say(p,'Aww, sold out','bad');p.mood=-1}return}
-  const maxQ=Math.round(rnd(3,7)*(has('boombox')?1.15:1)*(has('awning')?1.1:1)*(has('helper')?1.8:1));
+  const maxQ=Math.round(rnd(3,7)*(has('boombox')?1.15:1)*(has('awning')?1.1:1)*[1,1,1.8,2.5][servers()]);
   if(run.queue.length>=maxQ){st.lostLine++;say(p,pick(["Line's too long",'Maybe later']),'bad');p.mood=-1;return}
   st.stopped++;
   p.state='queue';p.prefL=6+gauss()*1.1-(p.kid?.6:0);p.prefS=5+gauss()*1.1+(p.kid?1.4:0);
@@ -428,11 +497,12 @@ function rate(p){
   const taste=Math.max(0,1-.13*Math.abs(dL)-.13*Math.abs(dS));
   const iceS=Math.max(0,1-(dI<0?.2:.1)*Math.abs(dI));
   const val=clamp(1.25-.65*r.price/p.wtp,0,1);
-  const score=clamp(.5*taste+.25*iceS+.25*val+(has('boombox')?.03:0),0,1);
+  const fan=p.fav===r.flavor&&p.fav!=='classic';
+  const score=clamp(.5*taste+.25*iceS+.25*val+(has('boombox')?.03:0)+(fan?.08:0),0,1);
   const issues=[[dL-1.4,'Too sour','sour'],[-dL-1.4,'Needs more lemon','weak'],[dS-1.4,'Too sweet','sweet'],[-dS-1.4,'Not sweet enough','tart'],
     [(-dI-1.2)*1.3,a.temp>85?'Needs way more ice':'Could be colder','ice'],[dI-2,'Too much ice','watery'],[(r.price/p.wtp-1.1)*6,'Pricey for a cup','price']].sort((x,y)=>y[0]-x[0]);
-  if(score>=.8||issues[0][0]<=0)return {score,kind:'good',text:score>=.85?pick(['Perfect!','So refreshing!','Best on the block!','Wow, lemony!','Delicious!']):pick(['Pretty good','Nice and cold','Tasty'])};
-  return {score,kind:score<.55?'bad':'meh',text:issues[0][1],issue:issues[0][2]};
+  if(score>=.8||issues[0][0]<=0)return {score,fan,kind:'good',text:fan&&Math.random()<.6?pick(FLAV[p.fav].cheer):score>=.85?pick(['Perfect!','So refreshing!','Best on the block!','Wow, lemony!','Delicious!']):pick(['Pretty good','Nice and cold','Tasty'])};
+  return {score,fan,kind:score<.55?'bad':'meh',text:issues[0][1],issue:issues[0][2]};
 }
 function soldOut(why){
   const st=run.stats;
@@ -441,7 +511,6 @@ function soldOut(why){
   run.queue=run.queue.filter(p=>p.beingServed);
   toast(`Out of ${why}! Customers are walking away.`);sad();
 }
-const servers=()=>has('helper')?2:1;
 function serviceTick(dt){
   if(run.mixT>0){run.mixT-=dt;if(run.mixT<=0){run.mixT=0;run.pitcher=cpp()}}
   for(const s of run.serving)s.t-=dt;
@@ -452,8 +521,9 @@ function serviceTick(dt){
     const p=run.queue[i];
     if(p.beingServed||!p.atSlot)continue;
     if(run.pitcher<=0){
-      if(lemonCount()>=r.L&&S.stock.sugar>=r.S){takeLemons(r.L);S.stock.sugar-=r.S;run.mixT=mixTime();return}
-      return soldOut(lemonCount()<r.L?'lemons':'sugar');
+      const f=flav(),need=[[lemonCount()>=r.L,'lemons'],[S.stock.sugar>=r.S,'sugar'],[!f.add||cnt(f.add)>=f.per,f.add?ITEMS[f.add].name.toLowerCase():'']].find(x=>!x[0]);
+      if(!need){takeLemons(r.L);S.stock.sugar-=r.S;if(f.add)take(f.add,f.per);run.mixT=mixTime();return}
+      return soldOut(need[1]);
     }
     if(S.stock.ice<r.I)return soldOut('ice');
     if(S.stock.cups<1)return soldOut('cups');
@@ -466,17 +536,13 @@ function finishSale(p){
   run.serving=run.serving.filter(s=>s.p!==p);p.beingServed=false;
   const qi=run.queue.indexOf(p);if(qi>=0)run.queue.splice(qi,1);
   addCash(r.price);st.sold++;st.revenue=r2(st.revenue+r.price);
-  const R=rate(p);st.ratings.push(R.score);st.said[R.text]=(st.said[R.text]||0)+1;if(R.issue)st.issues[R.issue]=(st.issues[R.issue]||0)+1;
+  const R=rate(p);st.ratings.push(R.score);st.said[R.text]=(st.said[R.text]||0)+1;st.kinds[R.text]=R.kind;if(R.fan)st.fans++;if(R.issue)st.issues[R.issue]=(st.issues[R.issue]||0)+1;
   p.cup=true;p.state='leave';p.dir=p.odir;p.ly=rnd(522,548);p.mood=R.kind==='good'?1:R.kind==='bad'?-1:0;
   say(p,R.text,R.kind);
   const lf=fx[fx.length-1];if(!lf||lf.t>.4)fx.push({x:640+rnd(-12,12),y:330,txt:'+'+money(r.price),t:0});
   ding();
 }
-function takeLemons(n){
-  S.stock.lemons.sort((a,b)=>b.age-a.age);
-  for(const b of S.stock.lemons){const k=Math.min(b.n,n);b.n-=k;n-=k;if(!n)break}
-  S.stock.lemons=S.stock.lemons.filter(b=>b.n>0);
-}
+const takeLemons=n=>take('lemons',n);
 function walkPeep(p,dt){
   const d=p.speed*dt;
   p.x+=p.dir*d;p.moving=true;p.phase+=d*.12;
@@ -517,6 +583,7 @@ function missing(){
   if(S.stock.sugar<r.S)m.push(`${r.S-S.stock.sugar} more cups of sugar`);
   if(S.stock.ice<r.I)m.push(`${r.I-S.stock.ice} more ice cubes`);
   if(S.stock.cups<1)m.push('some cups');
+  const f=flav();if(f.add&&cnt(f.add)<f.per)m.push(`${f.per-cnt(f.add)} more ${ITEMS[f.add].name.toLowerCase()}`);
   return m;
 }
 function openStand(){
@@ -537,26 +604,30 @@ function endDay(){
   const d=clamp(st.sold*((sat??.55)-.55)*.5+st.sold*.04-(st.lostWait+st.lostSold)*.12-st.lostLine*.03,-12,12);
   S.pop[L.id]=clamp(r2(before+d),0,100);
   const keep=has('freezer')?1:has('chest')?.5:0,kept=Math.floor(S.stock.ice*keep),melted=S.stock.ice-kept;S.stock.ice=kept;
-  S.stock.lemons.forEach(b=>b.age++);
-  const life=lemonLife(),spoiled=S.stock.lemons.filter(b=>b.age>=life).reduce((x,b)=>x+b.n,0);
-  S.stock.lemons=S.stock.lemons.filter(b=>b.age<life);
+  const gone=[];
+  for(const k of PERISH){S.stock[k].forEach(b=>b.age++);const lf=life(k),n=S.stock[k].filter(b=>b.age>=lf).reduce((x,b)=>x+b.n,0);S.stock[k]=S.stock[k].filter(b=>b.age<lf);if(n)gone.push(`${n} ${ITEMS[k].name.toLowerCase()}`)}
+  const spoiled=gone.join(', ');
+  for(const ad of S.ads){const def=ADS.find(x=>x.id===ad.id);if(def&&def.pop&&ad.loc&&S.day>=ad.from&&S.day<=ad.to)S.pop[ad.loc]=clamp(r2((S.pop[ad.loc]||0)+def.pop),0,100)}
   const profit=r2(st.revenue-S.today.bought-L.rent-S.today.upg);
-  const said=Object.entries(st.said).sort((x,y)=>y[1]-x[1]).slice(0,6);
+  const said=Object.entries(st.said).sort((x,y)=>y[1]-x[1]).slice(0,6).map(([t,n])=>[t,n,st.kinds[t]]);
   const topIssue=Object.entries(st.issues).sort((x,y)=>y[1]-x[1])[0];
   S.report={day:S.day,loc:L.id,cond:a.cond,temp:a.temp,price:r.price,passed:st.passed,stopped:st.stopped,sold:st.sold,revenue:st.revenue,lostPrice:st.lostPrice,lostLine:st.lostLine,lostWait:st.lostWait,lostSold:st.lostSold,
-    sat,stockNote:[[lemonCount(),'lemons'],[S.stock.sugar,'cups of sugar'],[S.stock.ice,'ice cubes'],[S.stock.cups,'paper cups']].filter(x=>x[0]>0).map(x=>x.join(' ')).join(', '),rent:L.rent,bought:S.today.bought,upg:S.today.upg,profit,popBefore:before,popAfter:S.pop[L.id],melted,spoiled,said,topIssue:topIssue&&topIssue[1]>=Math.max(3,st.sold*.2)?topIssue[0]:null,soldAt:run.soldAt,soldWhy:run.soldWhy};
+    sat,stockNote:[[lemonCount(),'lemons'],[S.stock.sugar,'cups of sugar'],[S.stock.ice,'ice cubes'],[S.stock.cups,'paper cups'],[cnt('berries'),'strawberries'],[cnt('mint'),'mint sprigs'],[cnt('ginger'),'ginger pieces']].filter(x=>x[0]>0).map(x=>x.join(' ')).join(', '),rent:L.rent,bought:S.today.bought,upg:S.today.upg,profit,popBefore:before,popAfter:S.pop[L.id],melted,spoiled,said,topIssue:topIssue&&topIssue[1]>=Math.max(3,st.sold*.2)?topIssue[0]:null,soldAt:run.soldAt,soldWhy:run.soldWhy,event:eventHere()?eventHere().name:null,rival:rivalHere()?rivalHere().name:null,lostRival:st.lostRival,fans:st.fans,flavor:r.flavor};
   S.history.push({day:S.day,loc:L.id,cond:a.cond,temp:a.temp,sold:st.sold,revenue:st.revenue,profit,sat});
   if(sat!=null)S.lastSat=sat;
+  S.report.newAch=checkAch(S.report);
   S.phase='evening';preOpen=null;
   save();renderAll();showReport();
 }
 function nextDay(){
   S.day++;S.phase='morning';S.today={bought:0,upg:0,buys:[]};
+  S.ads=S.ads.filter(a=>a.to>=S.day);
   S.prevMarket={...S.market};
   S.market.lemons=r2(clamp(S.market.lemons*.6+.4*(1+gauss()*.14),.75,1.35));
   S.market.sugar=r2(clamp(S.market.sugar*.7+.3*(1+gauss()*.06),.85,1.2));
   S.market.ice=r2(clamp(1+gauss()*.03,.92,1.08));
   S.market.cups=r2(clamp(1+gauss()*.03,.92,1.08));
+  for(const k of ['berries','mint','ginger'])S.market[k]=r2(clamp((S.market[k]??1)*.6+.4*(1+gauss()*.12),.8,1.3));
   ensureWx(S);run=null;S.tab='supplies';
   closeModal();save();renderAll();
 }
@@ -566,15 +637,16 @@ function buy(k,i){
   const n=ITEMS[k].packs[i][0],p=packPrice(k,i);
   if(S.cash<p){toast('Not enough cash for that');return}
   addCash(-p);S.today.bought=r2(S.today.bought+p);S.today.buys.push({kind:'item',item:k,n,p});
-  if(k==='lemons'){const b=S.stock.lemons.find(x=>x.age===0);b?b.n+=n:S.stock.lemons.push({n,age:0})}else S.stock[k]+=n;
+  addStock(k,n);
   blip();save();renderTop();renderTab();
 }
 function buyUpg(id){
   const u=UPG.find(x=>x.id===id);
   if(has(id))return;
+  if(u.needs&&!has(u.needs)){toast(`Buy ${UPG.find(x=>x.id===u.needs).name} first`);return}
   if(S.cash<u.price){toast(`You need ${money(u.price-S.cash)} more`);return}
   addCash(-u.price);S.today.upg=r2(S.today.upg+u.price);S.upg.push(id);S.today.buys.push({kind:'upg',id,p:u.price});
-  ding();toast(`${u.name} installed`);save();renderTop();renderTab();
+  ding();toast(`${u.name} installed`);goalsToast();save();renderTop();renderTab();
 }
 function unlockLoc(id){
   const L=LOCS.find(x=>x.id===id);
@@ -582,15 +654,30 @@ function unlockLoc(id){
   addCash(-L.unlock);S.today.upg=r2(S.today.upg+L.unlock);
   S.today.buys.push({kind:'loc',id,p:L.unlock,prev:S.loc});
   S.unlocked.push(id);S.pop[id]=Math.round(5+.3*Math.max(...Object.values(S.pop)));S.loc=id;
-  ding();toast(`Permit bought: welcome to ${L.name}`);save();renderAll();
+  ding();toast(`Permit bought: welcome to ${L.name}`);goalsToast();save();renderAll();
+}
+function learnFlavor(id){
+  const f=FLAV[id];if(!f||S.flavors.includes(id))return;
+  if(S.cash<f.learn){toast(`You need ${money(f.learn-S.cash)} more`);return}
+  addCash(-f.learn);S.today.upg=r2(S.today.upg+f.learn);S.flavors.push(id);S.today.buys.push({kind:'flavor',id,p:f.learn});S.recipe.flavor=id;
+  ding();toast(`You learned ${f.full}. Buy ${ITEMS[f.add].name.toLowerCase()} in Supplies.`);goalsToast();save();renderTop();renderTab();
+}
+function buyAd(id){
+  const ad=ADS.find(x=>x.id===id);if(!ad||activeAds().some(a=>a.id===id))return;
+  if(S.cash<ad.price){toast(`You need ${money(ad.price-S.cash)} more`);return}
+  const uid=Date.now()+Math.random();
+  addCash(-ad.price);S.today.upg=r2(S.today.upg+ad.price);S.ads.push({id,loc:ad.here?S.loc:null,from:S.day,to:S.day+ad.days-1,uid});S.today.buys.push({kind:'ad',uid,p:ad.price});
+  ding();toast(`${ad.name} booked`);save();renderTop();renderTab();
 }
 function undo(){
   const b=S.today.buys.pop();if(!b)return;
   if(b.kind==='item'){
-    if(b.item==='lemons'){const f=S.stock.lemons.find(x=>x.age===0);if(!f||f.n<b.n){S.today.buys.push(b);return toast("Can't undo that one")}f.n-=b.n;S.stock.lemons=S.stock.lemons.filter(x=>x.n>0)}
+    if(PERISH.includes(b.item)){const f=S.stock[b.item].find(x=>x.age===0);if(!f||f.n<b.n){S.today.buys.push(b);return toast("Can't undo that one")}f.n-=b.n;S.stock[b.item]=S.stock[b.item].filter(x=>x.n>0)}
     else{if(S.stock[b.item]<b.n){S.today.buys.push(b);return toast("Can't undo that one")}S.stock[b.item]-=b.n}
     S.today.bought=r2(S.today.bought-b.p);
   }else if(b.kind==='upg'){S.upg=S.upg.filter(x=>x!==b.id);S.today.upg=r2(S.today.upg-b.p)}
+  else if(b.kind==='flavor'){S.flavors=S.flavors.filter(x=>x!==b.id);if(S.recipe.flavor===b.id)S.recipe.flavor='classic';S.today.upg=r2(S.today.upg-b.p)}
+  else if(b.kind==='ad'){S.ads=S.ads.filter(a=>a.uid!==b.uid);S.today.upg=r2(S.today.upg-b.p)}
   else if(b.kind==='loc'){S.unlocked=S.unlocked.filter(x=>x!==b.id);delete S.pop[b.id];if(S.loc===b.id)S.loc=b.prev;S.today.upg=r2(S.today.upg-b.p)}
   addCash(b.p);toast('Purchase undone, money refunded');save();renderAll();
 }
@@ -780,13 +867,14 @@ function drawCloud(g,c,dk){
   for(const [dx,dy,r] of [[-40,6,24],[-12,-10,33],[24,-4,29],[50,8,19]])C(g,base,c.x+dx*s,c.y+dy*s,r*s);
   E(g,sh,c.x+8*s,c.y+20*s,58*s,7*s);
 }
-function lemonCol(){const r=S.recipe;return mix(mix('#fff6cc','#ffcd1a',clamp((r.L-1)/9,0,1)),'#ffffff',clamp(r.I/16,0,.3))}
+function lemonCol(){const r=S.recipe,t=flav().tint,c=mix(mix('#fff6cc','#ffcd1a',clamp((r.L-1)/9,0,1)),'#ffffff',clamp(r.I/16,0,.3));return t?mix(c,t,.6):c}
 function drawStand(g,time){
   const open=S.phase==='open',r=S.recipe,aw=has('awning'),busy=open&&run&&(run.serving.length>0||run.mixT>0);
   E(g,'rgba(0,0,0,.2)',612,474,130,9);
   const pt=aw?232:256;
   for(const x of [508,682]){R(g,'#8a5530',x,pt,10,140);R(g,'#a86b3c',x,pt,4,140)}
   if(has('helper'))helperAt(g,522,time,busy&&run.serving.length>1);
+  if(has('helper2'))helperAt(g,702,time,busy&&run.serving.length>2,'#2a9d8f','#f1c9a5','#b8813a');
   // vendor
   const vx=566,bob=busy&&!RM.matches?Math.sin(time*14)*3:0;
   RR(g,'#2f7fd1',vx-20,334,40,62,14);RR(g,'#fffaf0',vx-13,348,26,48,6);R(g,'#ffd23f',vx-6,360,12,10);
@@ -847,13 +935,29 @@ function drawStand(g,time){
   if(!open){const sy=aw?290:274;g.strokeStyle='#5b3a1f';g.lineWidth=1.5;LN(g,636,sy-6,632,sy);LN(g,692,sy-6,696,sy);RR(g,'#fffaf0',620,sy,88,23,6);T(g,'#cf2350',S.phase==='morning'?'Opening soon':'Closed',664,sy+12,FF(600,14))}
   if(open&&run&&run.soldOut){g.save();g.translate(600,432);g.rotate(-.08);RR(g,'#e5484d',-84,-17,168,34,7);T(g,'#ffffff','SOLD OUT',0,1,FF(700,21));g.restore()}
 }
-function helperAt(g,x,time,busy){
+function helperAt(g,x,time,busy,shirt='#ff5a79',skin='#b57a4f',hairC='#2a1b12'){
   const bob=busy&&!RM.matches?Math.sin(time*13+1)*3:0,hx2=busy?x-30:x-20,hy=busy?370+bob:382;
-  RR(g,'#ff5a79',x-18,338,36,58,13);RR(g,'#fffaf0',x-12,350,24,46,6);
-  g.strokeStyle='#ff5a79';g.lineWidth=7;g.lineCap='round';LN(g,x-14,348,hx2,hy);C(g,'#b57a4f',hx2,hy,4);
-  R(g,'#b57a4f',x-4,318,8,12);C(g,'#b57a4f',x,309,13);
-  g.fillStyle='#2a1b12';g.beginPath();g.arc(x,307,13.5,Math.PI*.95,Math.PI*2.05);g.fill();C(g,'#2a1b12',x+3,292,6);
+  RR(g,shirt,x-18,338,36,58,13);RR(g,'#fffaf0',x-12,350,24,46,6);
+  g.strokeStyle=shirt;g.lineWidth=7;g.lineCap='round';LN(g,x-14,348,hx2,hy);C(g,skin,hx2,hy,4);
+  R(g,skin,x-4,318,8,12);C(g,skin,x,309,13);
+  g.fillStyle=hairC;g.beginPath();g.arc(x,307,13.5,Math.PI*.95,Math.PI*2.05);g.fill();C(g,hairC,x+3,292,6);
   C(g,'#2b1a04',x-4,311,1.6);C(g,'#2b1a04',x+5,311,1.6);g.strokeStyle='#2b1a04';g.lineWidth=1.8;g.beginPath();g.arc(x,314,4.5,.25,Math.PI-.25);g.stroke();
+}
+function drawRival(g,rv){
+  const x=902,dk=mix(rv.col,'#000000',.45);
+  E(g,'rgba(0,0,0,.18)',x+50,474,64,7);
+  R(g,'#6b4a2f',x+8,300,6,100);R(g,'#6b4a2f',x+86,300,6,100);
+  g.fillStyle=rv.col;g.beginPath();g.ellipse(x+50,302,64,28,0,Math.PI,0);g.closePath();g.fill();
+  P(g,'rgba(255,255,255,.4)',[x+50,274,x+18,302,x+34,302]);P(g,'rgba(255,255,255,.4)',[x+50,274,x+66,302,x+82,302]);
+  R(g,'#fffaf0',x+34,360,32,36);R(g,'#d9a274',x+46,342,8,10);C(g,'#d9a274',x+50,336,12);g.fillStyle='#3b2a22';g.beginPath();g.arc(x+50,333,12.5,Math.PI,0);g.fill();
+  C(g,'#2b1a04',x+46,338,1.5);C(g,'#2b1a04',x+55,338,1.5);
+  RR(g,dk,x,388,100,10,3);RR(g,rv.col,x+2,396,96,76,5);RR(g,mix(rv.col,'#ffffff',.86),x+8,402,84,42,4);
+  T(g,dk,rv.name,x+50,414,FF(700,12));T(g,dk,money(rv.price),x+50,432,FF(600,16));
+}
+function bunting(g){
+  const cols=['#ff5a79','#ffd23f','#3a86ff','#fffaf0','#7b5cd6'],y0=112,sag=56;
+  g.strokeStyle='rgba(60,40,20,.55)';g.lineWidth=2;g.beginPath();g.moveTo(0,y0);g.quadraticCurveTo(250,y0+sag*2,500,y0);g.quadraticCurveTo(750,y0+sag*2,1000,y0);g.stroke();
+  for(let i=0;i<40;i++){const x=i*25+12,t=(x%500)/500,y=y0+2*t*(1-t)*sag*2-2;P(g,cols[i%cols.length],[x-8,y,x+8,y,x,y+18])}
 }
 function drawPeep(g,p){
   const L=p.look,k=p.kid?.74:1,sw=p.moving?Math.sin(p.phase)*9:0;
@@ -923,7 +1027,9 @@ function draw(time){
   }
   for(const c of clouds)drawCloud(cx,c,w.dark);
   ensureBg();cx.setTransform(1,0,0,1,0,0);cx.drawImage(bg,0,0);cx.setTransform(scale,0,0,scale,0,0);
+  if(eventHere())bunting(cx);
   drawStand(cx,time);
+  const rv=rivalHere();if(rv)drawRival(cx,rv);
   const ps=amb.concat(run?run.peeps:[]).sort((p,q)=>p.y-q.y);
   for(const p of ps)drawPeep(cx,p);
   if(drops.length){cx.strokeStyle='rgba(225,236,250,.55)';cx.lineWidth=1.6;cx.beginPath();for(const d of drops){cx.moveTo(d.x,d.y);cx.lineTo(d.x+d.l*.25,d.y-d.l)}cx.stroke()}
@@ -967,6 +1073,9 @@ const ICON={
   lemons:'<svg viewBox="0 0 40 40"><ellipse cx="20" cy="22" rx="14" ry="10" transform="rotate(-25 20 22)" fill="#ffe14d" stroke="#2b1a04" stroke-width="2"/><ellipse cx="15" cy="19" rx="4" ry="2.4" transform="rotate(-25 15 19)" fill="#fff7c2"/><path d="M26 10c4-3 8-2 9 0-3 2-6 3-9 0z" fill="#3f9b4b" stroke="#2b1a04" stroke-width="1.5"/></svg>',
   sugar:'<svg viewBox="0 0 40 40"><path d="M10 11h20l3 23H7z" fill="#fffdf6" stroke="#2b1a04" stroke-width="2" stroke-linejoin="round"/><rect x="11" y="19" width="18" height="8" rx="2" fill="#3d8fd6"/><path d="M10 11l3-5h14l3 5" fill="none" stroke="#2b1a04" stroke-width="2" stroke-linejoin="round"/></svg>',
   ice:'<svg viewBox="0 0 40 40"><rect x="6" y="14" width="20" height="20" rx="5" fill="#cfeefa" stroke="#2b1a04" stroke-width="2"/><path d="M10 19h7" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="18" y="6" width="15" height="15" rx="4" fill="#e6f7fd" stroke="#2b1a04" stroke-width="2"/></svg>',
+  berries:'<svg viewBox="0 0 40 40"><path d="M20 35c-8-4-13-11-12-18 1-5 6-7 12-7s11 2 12 7c1 7-4 14-12 18z" fill="#ef3b5a" stroke="#2b1a04" stroke-width="2"/><path d="M13 9l7 4 7-4-4-4-3 3-3-3z" fill="#3f9b4b" stroke="#2b1a04" stroke-width="1.5" stroke-linejoin="round"/><g fill="#ffe680"><circle cx="15" cy="18" r="1.3"/><circle cx="22" cy="17" r="1.3"/><circle cx="18" cy="24" r="1.3"/><circle cx="25" cy="23" r="1.3"/><circle cx="20" cy="30" r="1.3"/></g></svg>',
+  mint:'<svg viewBox="0 0 40 40"><path d="M20 36V14" stroke="#2b1a04" stroke-width="2"/><path d="M20 20c-9 1-13-5-12-11 7-1 12 4 12 11z" fill="#4caf50" stroke="#2b1a04" stroke-width="2"/><path d="M20 26c9 1 13-5 12-11-7-1-12 4-12 11z" fill="#66c26a" stroke="#2b1a04" stroke-width="2"/><path d="M20 14c-4-3-4-8 0-10 4 2 4 7 0 10z" fill="#7fd081" stroke="#2b1a04" stroke-width="2"/></svg>',
+  ginger:'<svg viewBox="0 0 40 40"><path d="M7 24c0-5 5-6 8-5 1-5 7-7 10-3 4-2 9 1 8 6 3 2 2 8-3 8H11c-4 0-4-4-4-6z" fill="#e8b766" stroke="#2b1a04" stroke-width="2" stroke-linejoin="round"/><path d="M14 26h4M24 24h5" stroke="#b07f2e" stroke-width="2" stroke-linecap="round"/></svg>',
   cups:'<svg viewBox="0 0 40 40"><path d="M10 8h20l-3 26H13z" fill="#fffdf6" stroke="#2b1a04" stroke-width="2" stroke-linejoin="round"/><path d="M11.4 17h17.2l-.8 8H12.2z" fill="#ff5a79"/></svg>'
 };
 const UICON={
@@ -980,6 +1089,12 @@ const UICON={
   dispenser:'<rect x="10" y="5" width="20" height="25" rx="5" fill="#eaf6fb" stroke="#2b1a04" stroke-width="2"/><rect x="12" y="15" width="16" height="13" rx="3" fill="#ffd23f"/><rect x="29" y="24" width="6" height="3" fill="#2b1a04"/><rect x="8" y="30" width="24" height="5" rx="2" fill="#aab3bd"/>',
   helper:'<circle cx="20" cy="12" r="6.5" fill="#b57a4f" stroke="#2b1a04" stroke-width="2"/><path d="M14 9a6.5 6.5 0 0 1 12 0z" fill="#2a1b12"/><path d="M8 36c0-8 5-14 12-14s12 6 12 14z" fill="#ff5a79" stroke="#2b1a04" stroke-width="2"/><path d="M15 25h10v11H15z" fill="#fffaf0"/>',
   freezer:'<rect x="4" y="13" width="32" height="20" rx="4" fill="#f2f5f8" stroke="#2b1a04" stroke-width="2"/><line x1="4" y1="19" x2="36" y2="19" stroke="#2b1a04" stroke-width="2"/><path d="M20 22v9M16 24.5l8 4.5M24 24.5l-8 4.5" stroke="#3d8fd6" stroke-width="2" stroke-linecap="round"/>'
+};
+UICON.helper2=UICON.helper.replace('#ff5a79','#2a9d8f').replace('#b57a4f','#f1c9a5').replace('#2a1b12','#b8813a');
+const AICON={
+  flyers:'<rect x="9" y="7" width="20" height="26" rx="2" fill="#fffdf6" stroke="#2b1a04" stroke-width="2" transform="rotate(-8 19 20)"/><rect x="12" y="8" width="20" height="26" rx="2" fill="#fff3c4" stroke="#2b1a04" stroke-width="2"/><circle cx="22" cy="17" r="5" fill="#ffe14d" stroke="#2b1a04" stroke-width="1.5"/><path d="M16 26h12M16 30h8" stroke="#2b1a04" stroke-width="2" stroke-linecap="round"/>',
+  radio:'<path d="M12 14l14-8" stroke="#2b1a04" stroke-width="2" stroke-linecap="round"/><rect x="5" y="14" width="30" height="19" rx="4" fill="#cf2350"/><circle cx="14" cy="24" r="5" fill="#fffdf6"/><path d="M22 20h9M22 24h9M22 28h6" stroke="#fffdf6" stroke-width="2" stroke-linecap="round"/>',
+  billboard:'<path d="M14 25v10M26 25v10" stroke="#2b1a04" stroke-width="2.5"/><rect x="4" y="7" width="32" height="18" rx="2" fill="#ffd23f" stroke="#2b1a04" stroke-width="2"/><path d="M10 16h20" stroke="#2b1a04" stroke-width="2.5" stroke-linecap="round"/>'
 };
 function wxSvg(c){
   const sun=(x,y,r,col)=>`<g stroke="${col}" stroke-width="3" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a=>{const t=a*Math.PI/180;return `<line x1="${(x+Math.cos(t)*(r+4)).toFixed(1)}" y1="${(y+Math.sin(t)*(r+4)).toFixed(1)}" x2="${(x+Math.cos(t)*(r+8)).toFixed(1)}" y2="${(y+Math.sin(t)*(r+8)).toFixed(1)}"/>`}).join('')}</g><circle cx="${x}" cy="${y}" r="${r}" fill="${col}"/>`;
@@ -995,6 +1110,30 @@ function wxSvg(c){
   return `<svg viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
 }
 
+/* ---------- goals ---------- */
+const ACH=[
+  ['first','Open for business','Finish your first day.',R=>!!R],
+  ['c100','Hundred-cup day','Sell 100 cups in one day.',R=>!!R&&R.sold>=100],
+  ['c250','Lemonade rush','Sell 250 cups in one day.',R=>!!R&&R.sold>=250],
+  ['p100','Good day','Make $100 net in one day.',R=>!!R&&R.profit>=100],
+  ['p500','Big day','Make $500 net in one day.',R=>!!R&&R.profit>=500],
+  ['sat90','Five stars','Reach 90% satisfaction with at least 30 cups sold.',R=>!!R&&R.sold>=30&&R.sat>=.9],
+  ['rain','Rain or shine','Make $50 net on a rainy or stormy day.',R=>!!R&&(R.cond==='rain'||R.cond==='storm')&&R.profit>=50],
+  ['event','Crowd pleaser','Sell 150 cups during a special event.',R=>!!R&&!!R.event&&R.sold>=150],
+  ['rival','Beat the competition','Sell 100 cups on a day a rival sets up next to you.',R=>!!R&&!!R.rival&&R.sold>=100],
+  ['fans','Flavor favorite','Serve 50 fans their favorite flavor in one day.',R=>!!R&&R.fans>=50],
+  ['legend','Local legend','Reach 95% popularity at any location.',()=>Object.values(S.pop).some(v=>v>=95),()=>`Best so far: ${Math.round(Math.max(0,...Object.values(S.pop)))}%`],
+  ['locs','All over town','Buy a permit for every location.',()=>S.unlocked.length>=LOCS.length,()=>`${S.unlocked.length} of ${LOCS.length}`],
+  ['flav','Flavor lab','Learn every flavor.',()=>S.flavors.length>=Object.keys(FLAV).length,()=>`${S.flavors.length} of ${Object.keys(FLAV).length}`],
+  ['upg','Fully loaded','Buy every upgrade.',()=>UPG.every(u=>has(u.id)),()=>`${UPG.filter(u=>has(u.id)).length} of ${UPG.length}`],
+  ['k5','Five thousand served','Sell 5,000 cups in total.',()=>totals().cups>=5000,()=>`${totals().cups.toLocaleString('en-US')} of 5,000`],
+  ['empire','Lemon empire','Earn $10,000 in total profit.',()=>totals().profit>=10000,()=>`${money(Math.max(0,totals().profit))} of $10,000`]
+];
+function totals(){return S.history.reduce((a,d)=>({cups:a.cups+d.sold,profit:a.profit+d.profit}),{cups:0,profit:0})}
+function checkAch(R){const got=[];for(const [id,name,,test] of ACH)if(!S.ach[id]&&test(R)){S.ach[id]=S.day+1;got.push(name)}return got}
+function goalsToast(){const g=checkAch(null);if(g.length)setTimeout(()=>toast('Goal reached: '+g.join(', ')),1200)}
+const saidCls=(t,k)=>k?(k==='good'?'good':'bad'):(/Perfect|refreshing|Best|Wow|Delicious|good|cold|Tasty/.test(t)?'good':'bad');
+
 /* ---------- UI ---------- */
 const panel=$('panel');
 let toastT;
@@ -1009,10 +1148,11 @@ function renderTop(){
   $('sSat').textContent=sat==null?'–':Math.round(sat*100)+'%';$('sSatBar').style.width=(sat==null?0:Math.round(sat*100))+'%';
   $('hudLoc').textContent=loc().name;
   const a=curWx();$('hudWx').innerHTML=wxSvg(a.cond)+esc(`${S.phase==='morning'?'Forecast: ':''}${WX[a.cond].name}, ${a.temp}°F`);
+  const ev=eventHere();$('hudEv').hidden=!ev;if(ev)$('hudEv').textContent=ev.name;
   $('hudClock').hidden=S.phase!=='open';
   $('bSound').textContent=S.sound?'Sound on':'Sound off';$('bSound').setAttribute('aria-pressed',S.sound);
 }
-const TABS=[['supplies','Supplies'],['recipe','Recipe & price'],['locations','Locations'],['upgrades','Upgrades'],['records','Records']];
+const TABS=[['supplies','Supplies'],['recipe','Recipe'],['locations','Locations'],['upgrades','Upgrades'],['marketing','Marketing'],['goals','Goals']];
 function renderPanel(){
   if(S.phase==='open'){panel.innerHTML=liveHTML();updateLive();return}
   if(S.phase==='evening'){
@@ -1021,9 +1161,11 @@ function renderPanel(){
     return;
   }
   const f=S.wx[S.day],L=loc();
-  const out=[1,2].map(k=>{const o=S.wx[S.day+k];return `<div class="ol">${wxSvg(o.cond)}<span><b>${DAYS[(S.day+k)%7]}</b> ${WX[o.cond].name.toLowerCase()}, about ${o.temp}°F</span></div>`}).join('');
-  const gm=L.games?`<p class="gameday ${f.game?'on':''}">${f.game?'Game day today: expect big crowds at the gates.':'No game today, so the gates will be quiet.'}</p>`:'';
-  panel.innerHTML=`<div class="fc"><div class="fcMain">${wxSvg(f.cond)}<div><p class="k">${DAYNAMES[S.day%7]}'s forecast</p><p class="fcT num">${WX[f.cond].name}, ${f.temp}°F</p><p class="k">${toC(f.temp)}°C · ${esc(L.name)} · ${L.rent?`rent ${money(L.rent)}`:'no rent'}</p></div></div><div class="outlook">${out}</div>${gm}</div>
+  const out=[1,2].map(k=>{const o=S.wx[S.day+k];return `<div class="ol">${wxSvg(o.cond)}<span><b>${DAYS[(S.day+k)%7]}</b> ${WX[o.cond].name.toLowerCase()}, about ${o.temp}°F${o.event?` · ${EVENTS[o.event].name} at ${LOCS.find(l=>l.id===o.event).name}`:''}</span></div>`}).join('');
+  const gm=L.games&&f.event!==L.id?`<p class="gameday ${f.game?'on':''}">${f.game?'Game day today: expect big crowds at the gates.':'No game today, so the gates will be quiet.'}</p>`:'';
+  const evl=f.event?`<p class="gameday on">${f.event===S.loc?`${EVENTS[f.event].name} here today: expect much bigger crowds.`:`${EVENTS[f.event].name} at ${LOCS.find(l=>l.id===f.event).name} today${S.unlocked.includes(f.event)?'. Move there for bigger crowds.':' (needs a permit).'}`}</p>`:'';
+  const rv=rivalHere(),rvl=rv?`<p class="gameday">${rv.name} has set up next to you today, selling at ${money(rv.price)} a cup.</p>`:'';
+  panel.innerHTML=`<div class="fc"><div class="fcMain">${wxSvg(f.cond)}<div><p class="k">${DAYNAMES[S.day%7]}'s forecast</p><p class="fcT num">${WX[f.cond].name}, ${f.temp}°F</p><p class="k">${toC(f.temp)}°C · ${esc(L.name)} · ${L.rent?`rent ${money(L.rent)}`:'no rent'}</p></div></div><div class="outlook">${out}</div>${gm}${evl}${rvl}</div>
   <div class="tabs" role="tablist" aria-label="Morning prep">${TABS.map(([id,l])=>`<button class="tab" role="tab" id="tab-${id}" data-act="tab" data-tab="${id}" aria-selected="${S.tab===id}" aria-controls="tabBody">${l}</button>`).join('')}</div>
   <div id="tabBody" role="tabpanel"></div>
   <div class="cta"><button class="btn" id="bUndo" data-act="undo">Undo</button><button class="btn primary big" id="bOpen" data-act="open">Open for the day</button></div><p class="ctaNote" id="ctaNote"></p>`;
@@ -1032,7 +1174,9 @@ function renderPanel(){
 function renderTab(){
   const body=$('tabBody');if(!body)return;
   const fid=document.activeElement&&document.activeElement.id;
-  body.innerHTML={supplies:suppliesHTML,recipe:recipeHTML,locations:locationsHTML,upgrades:upgradesHTML,records:recordsHTML}[S.tab]();
+  const V={supplies:suppliesHTML,recipe:recipeHTML,locations:locationsHTML,upgrades:upgradesHTML,marketing:marketingHTML,goals:goalsHTML};
+  if(!V[S.tab])S.tab='supplies';
+  body.innerHTML=V[S.tab]();
   if(S.tab==='recipe')updateRecipe();
   $('bUndo').disabled=!S.today.buys.length;
   const n=possibleCups();$('ctaNote').textContent=n?`Supplies for about ${n} cups with this recipe`:'Buy supplies before you open';
@@ -1041,26 +1185,31 @@ function renderTab(){
 }
 function cheapestBatch(){
   const r=S.recipe;let c=0;
-  const need={lemons:Math.max(0,r.L-lemonCount()),sugar:Math.max(0,r.S-S.stock.sugar),ice:Math.max(0,r.I-S.stock.ice),cups:Math.max(0,1-S.stock.cups)};
+  const f=flav(),need={lemons:Math.max(0,r.L-lemonCount()),sugar:Math.max(0,r.S-S.stock.sugar),ice:Math.max(0,r.I-S.stock.ice),cups:Math.max(0,1-S.stock.cups)};
+  if(f.add)need[f.add]=Math.max(0,f.per-cnt(f.add));
   for(const k in need)if(need[k]>0)c+=packPrice(k,0)*Math.ceil(need[k]/ITEMS[k].packs[0][0]);
   return c;
 }
 function suppliesHTML(){
-  return Object.keys(ITEMS).map(k=>{
-    const it=ITEMS[k],n=k==='lemons'?lemonCount():S.stock[k],chg=Math.round((S.market[k]/S.prevMarket[k]-1)*100);
+  return Object.keys(ITEMS).filter(k=>!ITEMS[k].flavor||S.flavors.includes(ITEMS[k].flavor)).map(k=>{
+    const it=ITEMS[k],n=cnt(k),chg=Math.round(((S.market[k]??1)/(S.prevMarket[k]??1)-1)*100);
     let sub=`${n} ${it.unit||''} in stock`.replace('  ',' ');
-    if(k==='lemons'){const bad=S.stock.lemons.filter(b=>b.age>=lemonLife()-1).reduce((a,b)=>a+b.n,0);if(bad)sub+=` · <em>${bad} go bad after today</em>`}
+    if(it.flavor)sub+=` · ${FLAV[it.flavor].per} per batch of ${FLAV[it.flavor].name.toLowerCase()}`;
+    if(PERISH.includes(k)){const bad=S.stock[k].filter(b=>b.age>=life(k)-1).reduce((a,b)=>a+b.n,0);if(bad)sub+=` · <em>${bad} go bad after today</em>`}
     if(k==='ice')sub+=has('freezer')?' · stays frozen overnight':has('chest')?' · half melts overnight':' · all melts at closing';
     const packs=it.packs.map((p,i)=>`<button class="pack" id="buy-${k}-${i}" data-act="buy" data-item="${k}" data-i="${i}" aria-label="Buy ${p[0]} ${it.name.toLowerCase()} for ${money(packPrice(k,i))}"${S.cash<packPrice(k,i)?' aria-disabled="true"':''}><b>${p[0]}</b><span>${money(packPrice(k,i))}</span></button>`).join('');
     return `<div class="item"><div class="ic">${ICON[k]}</div><div class="info"><h3>${it.name}${chg?`<small class="${chg>0?'up':'down'}">${chg>0?'▲':'▼'} ${Math.abs(chg)}% today</small>`:''}</h3><p>${sub}</p></div><div class="packs">${packs}</div></div>`;
-  }).join('')+`<p class="note">Bigger packs cost less per unit. Lemons keep ${lemonLife()} days, and leftover lemonade is poured out at closing.</p>`;
+  }).join('')+`<p class="note">Bigger packs cost less per unit. Lemons keep ${life('lemons')} days${S.flavors.length>1?`, strawberries and mint ${life('mint')}, ginger ${life('ginger')}`:''}. Leftover lemonade is poured out at closing.</p>${S.flavors.length<2?'<p class="note">Learn new flavors in the Recipe tab to unlock more ingredients.</p>':''}`;
 }
 const slider=(id,label,min,max,v)=>`<div class="sl"><label for="${id}">${label}<output class="num" id="o${id}">${v}</output></label><input type="range" id="${id}" min="${min}" max="${max}" step="1" value="${v}"></div>`;
 function recipeHTML(){
   const r=S.recipe,R=S.report;
-  const said=R&&R.said&&R.said.length?`<div><h3>What customers said last time</h3><div class="said">${R.said.map(([t,n])=>`<span class="${/Perfect|refreshing|Best|Wow|Delicious|good|cold|Tasty/.test(t)?'good':'bad'}">${esc(t)} ×${n}</span>`).join('')}</div></div>`:'<p class="note">Once you open, customers will tell you what they think of your recipe.</p>';
+  const said=R&&R.said&&R.said.length?`<div><h3>What customers said last time</h3><div class="said">${R.said.map(([t,n,k])=>`<span class="${saidCls(t,k)}">${esc(t)} ×${n}</span>`).join('')}</div></div>`:'<p class="note">Once you open, customers will tell you what they think of your recipe.</p>';
+  const fans=Object.entries(FANS[S.loc]).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${FLAV[k].name} ${Math.round(v*100)}%`).join(' · ');
+  const fl=`<div><h3>Flavor</h3><div class="seg" role="group" aria-label="Flavor">${Object.entries(FLAV).map(([id,f])=>S.flavors.includes(id)?`<button class="segb" id="fl-${id}" data-act="flavor" data-id="${id}" aria-pressed="${r.flavor===id}">${f.name}</button>`:`<button class="segb lock" id="fl-${id}" data-act="learn" data-id="${id}">Learn ${f.name} · ${money(f.learn)}</button>`).join('')}</div><p class="note">${flav().blurb?esc(flav().blurb)+' ':''}Favorites at ${esc(loc().name)}: ${fans}.</p></div>`;
   return `<div class="live">
-  <div class="glassWrap"><svg id="glass" viewBox="0 0 120 150" aria-hidden="true"></svg><div><p class="k">Taste</p><p class="tasteT num" id="tasteT"></p><p class="k" id="tasteSub"></p></div></div>
+  <div class="glassWrap"><svg id="glass" viewBox="0 0 120 150" aria-hidden="true"></svg><div><p class="k" id="tasteK">Taste</p><p class="tasteT num" id="tasteT"></p><p class="k" id="tasteSub"></p></div></div>
+  ${fl}
   ${slider('rL','Lemons per batch',1,12,r.L)}${slider('rS','Cups of sugar per batch',1,12,r.S)}${slider('rI','Ice cubes per cup',0,8,r.I)}
   <div class="price"><label for="rP">Price per cup</label><div class="prow"><button class="btn sq" data-act="pdown" aria-label="Lower price by 5 cents">−</button><output class="num" id="oP">${money(r.price)}</output><button class="btn sq" data-act="pup" aria-label="Raise price by 5 cents">+</button></div><input type="range" id="rP" min="0.25" max="5" step="0.05" value="${r.price}"></div>
   <div class="econ"><div><span>Cost per cup</span><b class="num" id="eCost"></b></div><div><span>Profit per cup</span><b class="num" id="eProf"></b></div><div><span>Cups per batch</span><b class="num">${cpp()}</b></div></div>
@@ -1068,6 +1217,7 @@ function recipeHTML(){
 }
 function updateRecipe(){
   const r=S.recipe;if(!$('glass'))return;
+  $('tasteK').textContent=flav().full;
   $('orL').textContent=r.L;$('orS').textContent=r.S;$('orI').textContent=r.I;$('oP').textContent=money(r.price);
   const c=costPerCup();$('eCost').textContent=money(c);$('eProf').textContent=money(r.price-c);$('eProf').className='num '+(r.price-c<0?'neg':'');
   const bal=r.L-r.S,str=r.L+r.S;
@@ -1081,11 +1231,23 @@ function locationsHTML(){
   return `<div class="locs">${LOCS.map(L=>{
     const here=S.loc===L.id,un=S.unlocked.includes(L.id),pop=Math.round(S.pop[L.id]??0);
     const btn=here?'<span class="tag">You are here</span>':un?`<button class="btn" id="loc-${L.id}" data-act="move" data-id="${L.id}">Move here</button>`:`<button class="btn ${S.cash>=L.unlock?'primary':''}" id="loc-${L.id}" data-act="unlock" data-id="${L.id}">Buy permit for ${money(L.unlock)}</button>`;
-    return `<article class="loc ${here?'here':''}"><img src="${thumb(L.id)}" alt="" width="320" height="150"><div class="lb"><h3>${L.name}</h3><p>${L.blurb}</p><dl><div><dt>Rent</dt><dd>${L.rent?money(L.rent)+'/day':'Free'}</dd></div><div><dt>Foot traffic</dt><dd><span class="mini"><i style="width:${Math.round(L.traffic/340*100)}%"></i></span></dd></div><div><dt>Will pay</dt><dd>${'$'.repeat(clamp(Math.round(L.wtp/.46),1,5))}</dd></div><div><dt>Popularity</dt><dd>${un?pop+'%':'New'}</dd></div></dl>${btn}</div></article>`;
+    const f=dayRec(),rvd=(f.rivals||{})[L.id],tags=(f.event===L.id?`<span class="tag">${EVENTS[L.id].name} today</span>`:'')+(rvd?`<span class="tag alt">Rival: ${RIVALS[rvd.n].name}, ${money(rvd.price)}</span>`:'');
+    return `<article class="loc ${here?'here':''}"><img src="${thumb(L.id)}" alt="" width="320" height="150"><div class="lb"><h3>${L.name}</h3>${tags?`<div class="tags">${tags}</div>`:''}<p>${L.blurb}</p><dl><div><dt>Rent</dt><dd>${L.rent?money(L.rent)+'/day':'Free'}</dd></div><div><dt>Foot traffic</dt><dd><span class="mini"><i style="width:${Math.round(L.traffic/340*100)}%"></i></span></dd></div><div><dt>Will pay</dt><dd>${'$'.repeat(clamp(Math.round(L.wtp/.46),1,5))}</dd></div><div><dt>Popularity</dt><dd>${un?pop+'%':'New'}</dd></div></dl>${btn}</div></article>`;
   }).join('')}</div>`;
 }
 function upgradesHTML(){
-  return `<div class="upgs">${UPG.map(u=>{const own=has(u.id);return `<article class="upg ${own?'own':''}"><div class="uic"><svg viewBox="0 0 40 40" aria-hidden="true">${UICON[u.id]}</svg></div><div><h3>${u.name}</h3><p>${u.desc}</p></div>${own?'<span class="tag">Installed</span>':`<button class="btn ${S.cash>=u.price?'primary':''}" id="up-${u.id}" data-act="upg" data-id="${u.id}" aria-label="Buy ${u.name} for ${money(u.price)}">${money(u.price)}</button>`}</article>`}).join('')}</div>`;
+  return `<div class="upgs">${UPG.map(u=>{const own=has(u.id),lock=u.needs&&!has(u.needs);return `<article class="upg ${own?'own':''}"><div class="uic"><svg viewBox="0 0 40 40" aria-hidden="true">${UICON[u.id]}</svg></div><div><h3>${u.name}</h3><p>${u.desc}${lock?` Needs ${UPG.find(x=>x.id===u.needs).name} first.`:''}</p></div>${own?'<span class="tag">Installed</span>':lock?`<span class="tag alt">${money(u.price)}</span>`:`<button class="btn ${S.cash>=u.price?'primary':''}" id="up-${u.id}" data-act="upg" data-id="${u.id}" aria-label="Buy ${u.name} for ${money(u.price)}">${money(u.price)}</button>`}</article>`}).join('')}</div>`;
+}
+function marketingHTML(){
+  return `<div class="upgs">${ADS.map(ad=>{
+    const now=a=>a.id===ad.id&&S.day>=a.from&&S.day<=a.to,act=S.ads.find(a=>now(a)&&(!a.loc||a.loc===S.loc)),away=!act&&S.ads.find(now);
+    const right=act?`<span class="tag">${ad.days>1?`${act.to-S.day+1} day${act.to>S.day?'s':''} left`:'Booked'}</span>`:`<button class="btn ${S.cash>=ad.price?'primary':''}" id="ad-${ad.id}" data-act="ad" data-id="${ad.id}" aria-label="Book ${ad.name} for ${money(ad.price)}">${money(ad.price)}</button>`;
+    return `<article class="upg"><div class="uic"><svg viewBox="0 0 40 40" aria-hidden="true">${AICON[ad.id]}</svg></div><div><h3>${ad.name}</h3><p>${ad.desc}${away?` Running at ${esc(LOCS.find(l=>l.id===away.loc).name)} now.`:''}</p></div>${right}</article>`}).join('')}</div><p class="note">Ads bring more people by. At a busy spot, pair them with helpers and a higher price.</p>`;
+}
+function goalsHTML(){
+  const done=ACH.filter(a=>S.ach[a[0]]).length;
+  const list=ACH.map(([id,name,desc,,prog])=>{const d=S.ach[id];return `<li class="${d?'done':''}"><span class="chk" aria-hidden="true">${d?'✓':''}</span><div><b>${name}</b><span>${desc}${d?` <em>Done on day ${d}</em>`:prog?` <em>${esc(prog())}</em>`:''}</span></div></li>`}).join('');
+  return `<div class="live"><div><p class="k">${done} of ${ACH.length} goals reached</p><div class="prog" aria-hidden="true"><i style="width:${Math.round(done/ACH.length*100)}%"></i></div></div><ul class="goals">${list}</ul><h3>Records</h3>${recordsHTML()}</div>`;
 }
 function recordsHTML(){
   const h=S.history;
@@ -1110,14 +1272,15 @@ function updateLive(){
   $('lClock').textContent=clock(Math.min(run.t,540));$('hudClock').textContent=clock(Math.min(run.t,540));
   $('lProg').style.width=clamp(run.t/540*100,0,100)+'%';
   $('lSold').textContent=st.sold;$('lRev').textContent=money(st.revenue);$('lCust').textContent=`${st.stopped} of ${st.passed}`;
-  const left=[['Lemons',lemonCount(),r.L],['Sugar',S.stock.sugar,r.S],['Ice',S.stock.ice,r.I*4],['Cups',S.stock.cups,4]];
+  const f=flav(),left=[['Lemons',lemonCount(),r.L],['Sugar',S.stock.sugar,r.S],['Ice',S.stock.ice,r.I*4],['Cups',S.stock.cups,4]];
+  if(f.add)left.splice(2,0,[ITEMS[f.add].name,cnt(f.add),f.per]);
   $('lLeft').innerHTML=left.map(([n,v,lo])=>`<div class="${v<lo?'low':''}"><b>${v}</b><span>${n}</span></div>`).join('');
   $('lBatch').textContent=run.soldOut?`Sold out of ${run.soldWhy} at ${run.soldAt}.`:run.mixT>0?'Mixing a fresh batch…':`Current batch: ${run.pitcher} of ${cpp()} cups left`;
   $('lFeed').innerHTML=run.feed.length?run.feed.map(f=>`<li class="${f.kind}">${esc(f.text)}</li>`).join(''):'<li>Waiting for the first customer…</li>';
   renderTop();
 }
 function lineTip(n){
-  const opts=[['register','a cash register'],['helper','a helper'],['press','a citrus press'],['dispenser','a big dispenser'],['awning','an awning'],['boombox','a boombox']].filter(o=>!has(o[0])).map(o=>o[1]);
+  const opts=[['register','a cash register'],['helper','a helper'],['helper2','a second helper'],['press','a citrus press'],['dispenser','a big dispenser'],['awning','an awning'],['boombox','a boombox']].filter(o=>!has(o[0])).map(o=>o[1]);
   if(opts.length)return `${n} people gave up on the line. Buying ${opts.slice(0,2).join(' or ')} would help.`;
   return `${n} people gave up on the line, and you're already serving as fast as a stand can. That means demand is high: raise your price. Fewer people will stop, but each cup earns more.`;
 }
@@ -1128,18 +1291,20 @@ function showReport(){
   let tip;
   const lost=[[R.lostPrice,'price'],[R.lostLine+R.lostWait,'line']].sort((a,b)=>b[0]-a[0]);
   if(R.soldAt)tip=`You ran out of ${R.soldWhy} at ${R.soldAt}. Buy more ${R.soldWhy} next time.`;
+  else if(R.rival&&R.lostRival>=Math.max(5,R.sold*.3))tip=`${R.lostRival} people chose ${R.rival} instead. Match their price, or win them over with a flavor they love.`;
   else if(lost[0][0]>=Math.max(4,R.sold*.25))tip=lost[0][1]==='price'?`${R.lostPrice} people walked away because of the price. Try charging a little less, or wait for a hotter day.`:lineTip(R.lostLine+R.lostWait);
   else if(R.topIssue)tip=ADVICE[R.topIssue];
   else if(R.sat!=null&&R.sat>=.78)tip='Customers loved it, and word is spreading.';
   else tip=R.sold?'Watch what customers say and adjust your recipe a step at a time.':'Nobody bought anything. Check your price and the weather.';
   const pd=Math.round(R.popAfter)-Math.round(R.popBefore);
-  openModal(`<div><p class="k">${esc(L.name)} · ${WX[R.cond].name}, ${R.temp}°F</p><h2 id="mTitle">Day ${R.day+1} report</h2></div>
+  openModal(`<div><p class="k">${esc(L.name)} · ${WX[R.cond].name}, ${R.temp}°F${R.event?` · ${esc(R.event)}`:''}</p><h2 id="mTitle">Day ${R.day+1} report</h2></div>
   <div class="big3"><div><span>Net today</span><b class="${R.profit>=0?'pos':'neg'}">${signed(R.profit)}</b></div><div><span>Satisfaction</span><b>${R.sat==null?'–':Math.round(R.sat*100)+'%'}</b></div><div><span>Popularity</span><b>${Math.round(R.popAfter)}% <small class="k">(${pd>=0?'+':''}${pd})</small></b></div></div>
+  ${R.newAch&&R.newAch.length?`<p class="tip">Goal reached: ${R.newAch.map(esc).join(', ')}${Object.keys(S.ach).length>=ACH.length?'. Every goal is done: you built a lemon empire!':''}</p>`:''}
   <p class="tip">${esc(tip)}</p>
-  <h3>Money</h3><div class="money"><div><span>Sales (${R.sold} × ${money(R.price)})</span><span>${money(R.revenue)}</span></div><div><span>Supplies bought</span><span>${money(-R.bought)}</span></div><div><span>Rent</span><span>${money(-R.rent)}</span></div><div><span>Upgrades and permits</span><span>${money(-R.upg)}</span></div><div><span>Net today</span><span>${signed(R.profit)}</span></div></div>${R.stockNote?`<p class="note">Still in stock for tomorrow: ${R.stockNote}.</p>`:''}
-  <h3>Customers</h3><div class="bars">${bar('Walked by',R.passed)}${bar('Stopped',R.stopped)}${bar('Bought a cup',R.sold)}${bar('Too pricey',R.lostPrice,1)}${bar('Line too long',R.lostLine,1)}${bar('Waited too long',R.lostWait,1)}${bar('Sold out',R.lostSold,1)}</div>
-  ${R.said.length?`<h3>What they said</h3><div class="said">${R.said.map(([t,n])=>`<span class="${/Perfect|refreshing|Best|Wow|Delicious|good|cold|Tasty/.test(t)?'good':'bad'}">${esc(t)} ×${n}</span>`).join('')}</div>`:''}
-  <h3>Overnight</h3><p>${R.melted?`${R.melted} ice cubes melted. `:'No ice melted. '}${R.spoiled?`${R.spoiled} lemons went bad.`:'No lemons went bad.'}</p>
+  <h3>Money</h3><div class="money"><div><span>Sales (${R.sold} × ${money(R.price)})</span><span>${money(R.revenue)}</span></div><div><span>Supplies bought</span><span>${money(-R.bought)}</span></div><div><span>Rent</span><span>${money(-R.rent)}</span></div><div><span>Upgrades, permits and ads</span><span>${money(-R.upg)}</span></div><div><span>Net today</span><span>${signed(R.profit)}</span></div></div>${R.stockNote?`<p class="note">Still in stock for tomorrow: ${R.stockNote}.</p>`:''}
+  <h3>Customers</h3><div class="bars">${bar('Walked by',R.passed)}${bar('Stopped',R.stopped)}${bar('Bought a cup',R.sold)}${bar('Too pricey',R.lostPrice,1)}${bar('Line too long',R.lostLine,1)}${bar('Waited too long',R.lostWait,1)}${bar('Sold out',R.lostSold,1)}${R.rival?bar(`Went to ${esc(R.rival)}`,R.lostRival,1):''}</div>${R.flavor&&R.flavor!=='classic'?`<p class="note">${R.fans} fans of ${FLAV[R.flavor].full.toLowerCase()} got their favorite.</p>`:''}
+  ${R.said.length?`<h3>What they said</h3><div class="said">${R.said.map(([t,n,k])=>`<span class="${saidCls(t,k)}">${esc(t)} ×${n}</span>`).join('')}</div>`:''}
+  <h3>Overnight</h3><p>${R.melted?`${R.melted} ice cubes melted. `:'No ice melted. '}${R.spoiled?`${R.spoiled} went bad.`:'Nothing went bad.'}</p>
   <div class="row"><button class="btn" data-act="close">Close</button><button class="btn primary" data-act="next">Start day ${R.day+2}</button></div>`);
 }
 function renderAll(){renderTop();renderPanel()}
@@ -1148,7 +1313,10 @@ const HELP=`<h2 id="mTitle">How to play</h2><ol class="help">
 <li><b>Buy supplies.</b> Each batch uses lemons and sugar, and each cup uses ice and a paper cup. Ice melts at closing time and lemons go bad after a few days, so don't overbuy.</li>
 <li><b>Set your recipe and price.</b> Customers say what they think in speech bubbles. Too sour? Not cold enough? Too pricey? Adjust and try again tomorrow.</li>
 <li><b>Open for the day</b> and watch the line. If you run out of anything, you're sold out until tomorrow.</li>
-<li><b>Grow.</b> Happy customers raise your popularity. Spend profits on permits for busier locations and on upgrades that speed you up or keep supplies fresh.</li></ol>
+<li><b>Grow.</b> Happy customers raise your popularity. Spend profits on permits for busier locations and on upgrades that speed you up or keep supplies fresh.</li>
+<li><b>Pick a flavor.</b> Learn pink, mint and ginger lemonade in the Recipe tab. Each location has favorite flavors, and fans pay more and rate you higher.</li>
+<li><b>Watch the calendar.</b> Special events bring huge crowds to one location for a day, and rival stands sometimes set up next to you. Ads in the Marketing tab bring more people by.</li>
+<li><b>Chase goals.</b> The Goals tab tracks 16 achievements, all the way to a lemon empire.</li></ol>
 <p class="note">Your game saves automatically each morning and evening.</p><div class="row"><button class="btn primary" data-act="close">Got it</button></div>`;
 
 /* ---------- events ---------- */
@@ -1165,6 +1333,9 @@ document.addEventListener('click',e=>{
     case 'move':S.loc=b.dataset.id;save();renderAll();toast(`Moved to ${loc().name}`);break;
     case 'unlock':unlockLoc(b.dataset.id);break;
     case 'upg':buyUpg(b.dataset.id);break;
+    case 'flavor':S.recipe.flavor=b.dataset.id;save();renderTab();break;
+    case 'learn':learnFlavor(b.dataset.id);break;
+    case 'ad':buyAd(b.dataset.id);break;
     case 'pdown':case 'pup':S.recipe.price=r2(clamp(S.recipe.price+(a==='pup'?.05:-.05),.25,5));$('rP').value=S.recipe.price;updateRecipe();save();break;
     case 'speed':speed=+b.dataset.v;[1,2,4].forEach(v=>$('sp'+v)&&$('sp'+v).setAttribute('aria-pressed',speed===v));break;
     case 'skip':if(run&&!run.closed)simulate(560);break;
@@ -1194,7 +1365,7 @@ function start(data){
   const g=(data&&fixup(data.game))||fixup(localLoad());
   S=g||newGame();
   if(S.phase==='open')S.phase='morning';
-  ensureWx(S);
+  ensureWx(S);checkAch(null);
   window.claude?.hot?.snapshot?.(()=>({game:S.phase==='open'&&preOpen?JSON.parse(preOpen):S}));
   const ro=new ResizeObserver(resize);ro.observe(cv);resize();
   renderAll();
