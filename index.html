@@ -244,7 +244,8 @@ const UPG=[
   {id:'register',name:'Cash register',price:120,desc:'Serve each customer twice as fast.'},
   {id:'sign',name:'Light-up sign',price:150,desc:'Bright bulbs catch the eye: 12% more people stop.'},
   {id:'dispenser',name:'Big dispenser',price:160,desc:'Each batch makes 18 cups instead of 10.'},
-  {id:'freezer',name:'Chest freezer',price:260,desc:'Keeps all of your leftover ice overnight.'}
+  {id:'freezer',name:'Chest freezer',price:260,desc:'Keeps all of your leftover ice overnight.'},
+  {id:'helper',name:'Hire a helper',price:400,desc:'A second pair of hands: serve two customers at once and mix batches twice as fast.'}
 ];
 const ITEMS={
   lemons:{name:'Lemons',packs:[[12,4.8],[48,17.3],[144,47.5]]},
@@ -276,7 +277,7 @@ function fixup(g){
 const has=id=>S.upg.includes(id);
 const loc=()=>LOCS.find(l=>l.id===S.loc);
 const cpp=()=>has('dispenser')?18:10;
-const mixTime=()=>has('press')?3:8;
+const mixTime=()=>(has('press')?3:8)*(has('helper')?.5:1);
 const serveTime=()=>has('register')?1.1:2.2;
 const lemonLife=()=>has('fridge')?9:4;
 const lemonCount=()=>S.stock.lemons.reduce((a,b)=>a+b.n,0);
@@ -380,7 +381,7 @@ function makeRun(){
   const n=Math.round(traffic),sp=[];
   for(let i=0;i<n;i++){let m;do{m=rnd(0,525)}while(Math.random()*3.6>weight(L.id,m,a.game));sp.push({t:m,dir:Math.random()<.5?1:-1})}
   sp.sort((x,y)=>x.t-y.t);
-  return {t:0,spawns:sp,si:0,peeps:[],queue:[],serving:null,serveT:0,mixT:0,pitcher:0,soldOut:false,soldWhy:'',soldAt:'',closed:false,feed:[],
+  return {t:0,spawns:sp,si:0,peeps:[],queue:[],serving:[],mixT:0,pitcher:0,soldOut:false,soldWhy:'',soldAt:'',closed:false,feed:[],
     stats:{passed:0,stopped:0,sold:0,revenue:0,lostPrice:0,lostLine:0,lostWait:0,lostSold:0,ratings:[],said:{},issues:{}}};
 }
 const SKIN=['#f8d9bd','#efc39b','#d9a274','#b57a4f','#8a5636','#5e3a22'];
@@ -414,7 +415,7 @@ function decide(p){
   if(roll>=Math.min(.95,interest))return;
   if(roll>=Math.min(.92,interest*pf)){st.lostPrice++;if(Math.random()<.5){say(p,pick(['Too pricey','How much?!','Not at that price']),'bad');p.mood=-1}return}
   if(run.soldOut){st.lostSold++;if(Math.random()<.5){say(p,'Aww, sold out','bad');p.mood=-1}return}
-  const maxQ=Math.round(rnd(3,7)*(has('boombox')?1.15:1)*(has('awning')?1.1:1));
+  const maxQ=Math.round(rnd(3,7)*(has('boombox')?1.15:1)*(has('awning')?1.1:1)*(has('helper')?1.8:1));
   if(run.queue.length>=maxQ){st.lostLine++;say(p,pick(["Line's too long",'Maybe later']),'bad');p.mood=-1;return}
   st.stopped++;
   p.state='queue';p.prefL=6+gauss()*1.1-(p.kid?.6:0);p.prefS=5+gauss()*1.1+(p.kid?1.4:0);
@@ -436,32 +437,39 @@ function rate(p){
 function soldOut(why){
   const st=run.stats;
   run.soldOut=true;run.soldWhy=why;run.soldAt=clock(run.t);
-  for(const p of run.queue){p.state='leave';p.ly=rnd(522,548);say(p,'Sold out?!','bad');p.mood=-1;st.lostSold++}
-  run.queue=[];run.serving=null;
+  for(const p of run.queue){if(p.beingServed)continue;p.state='leave';p.ly=rnd(522,548);say(p,'Sold out?!','bad');p.mood=-1;st.lostSold++}
+  run.queue=run.queue.filter(p=>p.beingServed);
   toast(`Out of ${why}! Customers are walking away.`);sad();
 }
+const servers=()=>has('helper')?2:1;
 function serviceTick(dt){
-  if(run.mixT>0){run.mixT-=dt;if(run.mixT<=0){run.mixT=0;run.pitcher=cpp()}return}
-  if(run.serving){run.serveT-=dt;if(run.serveT<=0)finishSale();return}
-  const p=run.queue[0],r=S.recipe;
-  if(!p||!p.atSlot||run.soldOut)return;
-  if(run.pitcher<=0){
-    if(lemonCount()>=r.L&&S.stock.sugar>=r.S){takeLemons(r.L);S.stock.sugar-=r.S;run.mixT=mixTime();return}
-    return soldOut(lemonCount()<r.L?'lemons':'sugar');
+  if(run.mixT>0){run.mixT-=dt;if(run.mixT<=0){run.mixT=0;run.pitcher=cpp()}}
+  for(const s of run.serving)s.t-=dt;
+  for(const s of run.serving.filter(s=>s.t<=0))finishSale(s.p);
+  if(run.mixT>0||run.soldOut)return;
+  const r=S.recipe;
+  for(let i=0;i<Math.min(servers(),run.queue.length);i++){
+    const p=run.queue[i];
+    if(p.beingServed||!p.atSlot)continue;
+    if(run.pitcher<=0){
+      if(lemonCount()>=r.L&&S.stock.sugar>=r.S){takeLemons(r.L);S.stock.sugar-=r.S;run.mixT=mixTime();return}
+      return soldOut(lemonCount()<r.L?'lemons':'sugar');
+    }
+    if(S.stock.ice<r.I)return soldOut('ice');
+    if(S.stock.cups<1)return soldOut('cups');
+    S.stock.ice-=r.I;S.stock.cups--;run.pitcher--;
+    p.beingServed=true;run.serving.push({p,t:serveTime()});
   }
-  if(S.stock.ice<r.I)return soldOut('ice');
-  if(S.stock.cups<1)return soldOut('cups');
-  S.stock.ice-=r.I;S.stock.cups--;run.pitcher--;
-  run.serving=p;run.serveT=serveTime();
 }
-function finishSale(){
-  const p=run.serving,st=run.stats,r=S.recipe;
-  run.serving=null;run.queue.shift();
+function finishSale(p){
+  const st=run.stats,r=S.recipe;
+  run.serving=run.serving.filter(s=>s.p!==p);p.beingServed=false;
+  const qi=run.queue.indexOf(p);if(qi>=0)run.queue.splice(qi,1);
   addCash(r.price);st.sold++;st.revenue=r2(st.revenue+r.price);
   const R=rate(p);st.ratings.push(R.score);st.said[R.text]=(st.said[R.text]||0)+1;if(R.issue)st.issues[R.issue]=(st.issues[R.issue]||0)+1;
   p.cup=true;p.state='leave';p.dir=p.odir;p.ly=rnd(522,548);p.mood=R.kind==='good'?1:R.kind==='bad'?-1:0;
   say(p,R.text,R.kind);
-  if(fx.length<10)fx.push({x:640,y:330,txt:'+'+money(r.price),t:0});
+  const lf=fx[fx.length-1];if(!lf||lf.t>.4)fx.push({x:640+rnd(-12,12),y:330,txt:'+'+money(r.price),t:0});
   ding();
 }
 function takeLemons(n){
@@ -480,11 +488,11 @@ function step(dt){
   while(run.si<run.spawns.length&&run.spawns[run.si].t<=run.t){run.peeps.push(makePeep(run.spawns[run.si].dir,false));run.si++}
   for(const p of run.peeps){
     if(p.state==='queue'){
-      const i=run.queue.indexOf(p),tx=QX-i*44,ty=QY,dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),sl=p.speed*dt;
+      const i=run.queue.indexOf(p),tx=QX-i*44,ty=QY,dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),sl=p.speed*dt*(d<120?3:1.4);
       if(d<=sl){p.x=tx;p.y=ty;p.moving=false;p.dir=1}else{p.x+=dx/d*sl;p.y+=dy/d*sl;p.moving=true;p.dir=dx>=0?1:-1;p.phase+=sl*.12}
-      p.atSlot=!p.moving&&i===0;
+      p.atSlot=i<servers()&&d<50;
       if(p.bubble){p.bubble.ttl-=dt;if(p.bubble.ttl<=0)p.bubble=null}
-      if(p!==run.serving){p.waited+=dt;if(p.waited>p.patience){run.queue.splice(i,1);p.state='leave';p.dir=p.odir;p.ly=rnd(522,548);run.stats.lostWait++;say(p,pick(['Too slow!','Taking forever','Forget it']),'bad');p.mood=-1}}
+      if(!p.beingServed){p.waited+=dt;if(p.waited>p.patience){run.queue.splice(i,1);p.state='leave';p.dir=p.odir;p.ly=rnd(522,548);run.stats.lostWait++;say(p,pick(['Too slow!','Taking forever','Forget it']),'bad');p.mood=-1}}
     }else{
       walkPeep(p,dt);
       if(!p.decided&&run.t<532&&((p.dir>0&&p.x>360)||(p.dir<0&&p.x<840)))decide(p);
@@ -495,7 +503,7 @@ function step(dt){
   if(run.t>=540&&!run.closed){
     run.closed=true;
     for(const p of run.queue){p.state='leave';p.dir=p.odir;p.ly=rnd(522,548)}
-    run.queue=[];run.serving=null;
+    run.queue=[];run.serving=[];
     endDay();
   }
 }
@@ -774,10 +782,11 @@ function drawCloud(g,c,dk){
 }
 function lemonCol(){const r=S.recipe;return mix(mix('#fff6cc','#ffcd1a',clamp((r.L-1)/9,0,1)),'#ffffff',clamp(r.I/16,0,.3))}
 function drawStand(g,time){
-  const open=S.phase==='open',r=S.recipe,aw=has('awning'),busy=open&&run&&(run.serving||run.mixT>0);
+  const open=S.phase==='open',r=S.recipe,aw=has('awning'),busy=open&&run&&(run.serving.length>0||run.mixT>0);
   E(g,'rgba(0,0,0,.2)',612,474,130,9);
   const pt=aw?232:256;
   for(const x of [508,682]){R(g,'#8a5530',x,pt,10,140);R(g,'#a86b3c',x,pt,4,140)}
+  if(has('helper'))helperAt(g,522,time,busy&&run.serving.length>1);
   // vendor
   const vx=566,bob=busy&&!RM.matches?Math.sin(time*14)*3:0;
   RR(g,'#2f7fd1',vx-20,334,40,62,14);RR(g,'#fffaf0',vx-13,348,26,48,6);R(g,'#ffd23f',vx-6,360,12,10);
@@ -838,6 +847,14 @@ function drawStand(g,time){
   if(!open){const sy=aw?290:274;g.strokeStyle='#5b3a1f';g.lineWidth=1.5;LN(g,636,sy-6,632,sy);LN(g,692,sy-6,696,sy);RR(g,'#fffaf0',620,sy,88,23,6);T(g,'#cf2350',S.phase==='morning'?'Opening soon':'Closed',664,sy+12,FF(600,14))}
   if(open&&run&&run.soldOut){g.save();g.translate(600,432);g.rotate(-.08);RR(g,'#e5484d',-84,-17,168,34,7);T(g,'#ffffff','SOLD OUT',0,1,FF(700,21));g.restore()}
 }
+function helperAt(g,x,time,busy){
+  const bob=busy&&!RM.matches?Math.sin(time*13+1)*3:0,hx2=busy?x-30:x-20,hy=busy?370+bob:382;
+  RR(g,'#ff5a79',x-18,338,36,58,13);RR(g,'#fffaf0',x-12,350,24,46,6);
+  g.strokeStyle='#ff5a79';g.lineWidth=7;g.lineCap='round';LN(g,x-14,348,hx2,hy);C(g,'#b57a4f',hx2,hy,4);
+  R(g,'#b57a4f',x-4,318,8,12);C(g,'#b57a4f',x,309,13);
+  g.fillStyle='#2a1b12';g.beginPath();g.arc(x,307,13.5,Math.PI*.95,Math.PI*2.05);g.fill();C(g,'#2a1b12',x+3,292,6);
+  C(g,'#2b1a04',x-4,311,1.6);C(g,'#2b1a04',x+5,311,1.6);g.strokeStyle='#2b1a04';g.lineWidth=1.8;g.beginPath();g.arc(x,314,4.5,.25,Math.PI-.25);g.stroke();
+}
 function drawPeep(g,p){
   const L=p.look,k=p.kid?.74:1,sw=p.moving?Math.sin(p.phase)*9:0;
   g.save();g.translate(p.x,p.y);
@@ -880,11 +897,13 @@ function hair(g,L){
     default:cap();E(g,h,-12,-82,4,8.5,.4);
   }
 }
-function drawBubble(g,p){
+function drawBubble(g,p,taken){
   const b=p.bubble,k=p.kid?.74:1;
   g.font=FF(600,15);
   const w=g.measureText(b.text).width+22,h=27,x=p.x,y=p.y-(p.look.umb?146:108)*k;
   const bx=clamp(x-w/2,6,W-w-6),by=y-h;
+  if(taken.some(t=>bx<t[0]+t[2]+4&&t[0]<bx+w+4&&by<t[1]+t[3]+4&&t[1]<by+h+12))return;
+  taken.push([bx,by,w,h]);
   g.globalAlpha=clamp(b.ttl/3,0,1);
   RR(g,'#fffdf6',bx,by,w,h,13);
   g.strokeStyle=b.kind==='good'?'#e9b100':b.kind==='bad'?'#e5484d':'#a99c84';g.lineWidth=2.5;g.beginPath();g.roundRect(bx,by,w,h,13);g.stroke();
@@ -911,7 +930,7 @@ function draw(time){
   if(t>.7){cx.fillStyle=`rgba(255,120,50,${.13*(t-.7)/.3})`;cx.fillRect(0,0,W,H)}
   if(t<.1){cx.fillStyle='rgba(255,200,120,.06)';cx.fillRect(0,0,W,H)}
   if(w.dark>.3){cx.fillStyle=`rgba(30,45,70,${(w.dark-.3)*.35})`;cx.fillRect(0,0,W,H)}
-  for(const p of ps)if(p.bubble)drawBubble(cx,p);
+  const taken=[];for(const p of ps.filter(q=>q.bubble).sort((a,b)=>b.bubble.ttl-a.bubble.ttl))drawBubble(cx,p,taken);
   for(const f of fx){const al=1-f.t/1.3;cx.font=FF(700,22);cx.textAlign='center';cx.lineWidth=5;cx.strokeStyle=`rgba(255,253,246,${al})`;cx.strokeText(f.txt,f.x,f.y-f.t*44);cx.fillStyle=`rgba(207,35,80,${al})`;cx.fillText(f.txt,f.x,f.y-f.t*44)}
   if(flash>0){cx.fillStyle=`rgba(255,255,255,${flash*1.6})`;cx.fillRect(0,0,W,H)}
 }
@@ -959,6 +978,7 @@ const UICON={
   register:'<rect x="7" y="18" width="26" height="15" rx="3" fill="#4b5563"/><rect x="11" y="8" width="18" height="9" rx="2" fill="#ffe680" stroke="#4b5563" stroke-width="2"/><rect x="11" y="22" width="5" height="3" fill="#d1d5db"/><rect x="18" y="22" width="5" height="3" fill="#d1d5db"/><rect x="25" y="22" width="5" height="3" fill="#d1d5db"/>',
   sign:'<rect x="4" y="12" width="32" height="17" rx="8.5" fill="#2b1a04"/><g fill="#ffd23f"><circle cx="9" cy="9" r="2"/><circle cx="16" cy="9" r="2"/><circle cx="24" cy="9" r="2"/><circle cx="31" cy="9" r="2"/><circle cx="9" cy="32" r="2"/><circle cx="16" cy="32" r="2"/><circle cx="24" cy="32" r="2"/><circle cx="31" cy="32" r="2"/></g><rect x="10" y="18" width="20" height="5" rx="2" fill="#ffd23f"/>',
   dispenser:'<rect x="10" y="5" width="20" height="25" rx="5" fill="#eaf6fb" stroke="#2b1a04" stroke-width="2"/><rect x="12" y="15" width="16" height="13" rx="3" fill="#ffd23f"/><rect x="29" y="24" width="6" height="3" fill="#2b1a04"/><rect x="8" y="30" width="24" height="5" rx="2" fill="#aab3bd"/>',
+  helper:'<circle cx="20" cy="12" r="6.5" fill="#b57a4f" stroke="#2b1a04" stroke-width="2"/><path d="M14 9a6.5 6.5 0 0 1 12 0z" fill="#2a1b12"/><path d="M8 36c0-8 5-14 12-14s12 6 12 14z" fill="#ff5a79" stroke="#2b1a04" stroke-width="2"/><path d="M15 25h10v11H15z" fill="#fffaf0"/>',
   freezer:'<rect x="4" y="13" width="32" height="20" rx="4" fill="#f2f5f8" stroke="#2b1a04" stroke-width="2"/><line x1="4" y1="19" x2="36" y2="19" stroke="#2b1a04" stroke-width="2"/><path d="M20 22v9M16 24.5l8 4.5M24 24.5l-8 4.5" stroke="#3d8fd6" stroke-width="2" stroke-linecap="round"/>'
 };
 function wxSvg(c){
@@ -1096,6 +1116,11 @@ function updateLive(){
   $('lFeed').innerHTML=run.feed.length?run.feed.map(f=>`<li class="${f.kind}">${esc(f.text)}</li>`).join(''):'<li>Waiting for the first customer…</li>';
   renderTop();
 }
+function lineTip(n){
+  const opts=[['register','a cash register'],['helper','a helper'],['press','a citrus press'],['dispenser','a big dispenser'],['awning','an awning'],['boombox','a boombox']].filter(o=>!has(o[0])).map(o=>o[1]);
+  if(opts.length)return `${n} people gave up on the line. Buying ${opts.slice(0,2).join(' or ')} would help.`;
+  return `${n} people gave up on the line, and you're already serving as fast as a stand can. That means demand is high: raise your price. Fewer people will stop, but each cup earns more.`;
+}
 function showReport(){
   const R=S.report;if(!R)return;
   const L=LOCS.find(l=>l.id===R.loc),mx=Math.max(1,R.passed);
@@ -1103,7 +1128,7 @@ function showReport(){
   let tip;
   const lost=[[R.lostPrice,'price'],[R.lostLine+R.lostWait,'line']].sort((a,b)=>b[0]-a[0]);
   if(R.soldAt)tip=`You ran out of ${R.soldWhy} at ${R.soldAt}. Buy more ${R.soldWhy} next time.`;
-  else if(lost[0][0]>=Math.max(4,R.sold*.25))tip=lost[0][1]==='price'?`${R.lostPrice} people walked away because of the price. Try charging a little less, or wait for a hotter day.`:`${R.lostLine+R.lostWait} people gave up on the line. A cash register or citrus press would speed things up.`;
+  else if(lost[0][0]>=Math.max(4,R.sold*.25))tip=lost[0][1]==='price'?`${R.lostPrice} people walked away because of the price. Try charging a little less, or wait for a hotter day.`:lineTip(R.lostLine+R.lostWait);
   else if(R.topIssue)tip=ADVICE[R.topIssue];
   else if(R.sat!=null&&R.sat>=.78)tip='Customers loved it, and word is spreading.';
   else tip=R.sold?'Watch what customers say and adjust your recipe a step at a time.':'Nobody bought anything. Check your price and the weather.';

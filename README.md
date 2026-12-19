@@ -14,7 +14,7 @@ Each morning, check the weather forecast, buy lemons, sugar, ice and cups, and s
 - Illustrated customers who react to taste, ice, price and long lines
 - Popularity and satisfaction at each location
 - Six locations, from a quiet cul-de-sac to a busy train terminal
-- Nine stand upgrades
+- Ten stand upgrades, including hiring a helper for busy days
 - End-of-day reports and a profit history
 
 Progress saves automatically in your browser.
